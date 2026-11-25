@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import PokemonQueryBuilder from "../util/PokemonQueryBuilder";
-import { CHUNK_SIZE, GRAPHQL_URL, LANG_ID } from "../Constants";
-import { Select, Table, Button, Spoiler, Container, Box, Grid, Title, Flex, Center } from '@mantine/core';
+import fetchPokemonNames from "../util/fetchPokemonNames";
+import { CHUNK_SIZE } from "../Constants";
+import { Alert, Select, Table, Button, Spoiler, Container, Box, Grid, Title, Flex, Center } from '@mantine/core';
 
 
 export type Props = {
@@ -34,7 +35,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
     const [selectedMythical, setSelectedMythical] = useState<string | null>(null);
     const [selectedEvolve, setSelectedEvolve] = useState<string | null>(null);
 
-    const [pokemonList, setPokemonList] = useState<[string][]>([]);
+    const [pokemonList, setPokemonList] = useState<string[][]>([]);
+    const [searchFailed, setSearchFailed] = useState(false);
 
     async function handleSearch() {
         setExpanded(false)
@@ -79,20 +81,18 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
             graphqlQueryBuilder = graphqlQueryBuilder.withEvolve(selectedEvolve !== "1")
         }
 
-        const graphqlBody = graphqlQueryBuilder.build()
+        let pokemonFullList: string[]
+        try {
+            pokemonFullList = await fetchPokemonNames(graphqlQueryBuilder)
+        } catch (error) {
+            console.error(error)
+            setNumberOfPokemon(null)
+            setPokemonList([])
+            setSearchFailed(true)
+            return
+        }
 
-        const data = await fetch(GRAPHQL_URL,
-            {
-                method: 'POST',
-                body: JSON.stringify({
-                    query: graphqlBody,
-                })
-            }
-        )
-
-        const posts = await data.json()
-
-        const pokemonFullList = graphqlQueryBuilder.formatReponse(posts, LANG_ID)
+        setSearchFailed(false)
         setNumberOfPokemon(pokemonFullList.length)
         const columns = [];
         for (let i = 0; i < pokemonFullList.length; i += CHUNK_SIZE) {
@@ -278,6 +278,9 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                     <Title order={4} className={numberOfPokemon === null ? "hidden" : "block"}>
                         {"Nombre total: " + numberOfPokemon}
                     </Title>
+                    {searchFailed && (
+                        <Alert color="red">La recherche a échoué. Réessayez plus tard.</Alert>
+                    )}
                 </Flex>
 
             </Grid.Col>
