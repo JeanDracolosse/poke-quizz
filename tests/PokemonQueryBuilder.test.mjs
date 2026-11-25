@@ -80,3 +80,20 @@ test("whenFormatReponseWithOlderGeneration_thenKeepsPokemonAlsoInGenerationNine"
   // Then
   assert.deepEqual(names, ["Espèce 1"]);
 });
+
+test("whenFormatReponseWithEvolutionStage_thenKeepsAlternateForms", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withEvolutionStage(2);
+  const chain = [{ id: 37, evolves_from_species_id: null }, { id: 38, evolves_from_species_id: 37 }];
+  const response = aResponse(
+    aPokemon({ id: 10103, speciesId: 37, chain }),
+    aPokemon({ id: 38, chain }),
+    aPokemon({ id: 10104, speciesId: 38, chain, formNames: [{ language_id: FRENCH, pokemon_name: "Feunard d'Alola" }] }),
+  );
+
+  // When
+  const names = builder.formatReponse(response, FRENCH);
+
+  // Then
+  assert.deepEqual(names, ["Espèce 38", "Feunard d'Alola"]);
+});

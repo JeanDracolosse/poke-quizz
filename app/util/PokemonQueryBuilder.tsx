@@ -302,22 +302,22 @@ class PokemonQueryBuilder {
 
         if (this.evolutionStage !== undefined) {
             const evolvesPokemonList = pokemonList.map(
-                (pokemon: { pokemonspecy: { evolutionchain: { pokemonspecies: any[]; }; id: any; }; }) => {
-                    const pokemonId = pokemon.pokemonspecy.id
+                (pokemon: { id: any; pokemonspecy: { evolutionchain: { pokemonspecies: any[]; }; id: any; }; }) => {
+                    const speciesId = pokemon.pokemonspecy.id
                     const pokemonspecies = pokemon.pokemonspecy.evolutionchain.pokemonspecies
 
                     let currentPokemonIndexes = pokemonspecies.filter(pokemonChain => pokemonChain.evolves_from_species_id === null)
                         .map((pokemonspecy: { id: any; }) => pokemonspecy.id)
                     let currentStage = 1
 
-                    while (!currentPokemonIndexes.includes(pokemonId)) {
+                    while (!currentPokemonIndexes.includes(speciesId)) {
                         currentPokemonIndexes = pokemonspecies
                             .filter(pokemonChain =>
                                 currentPokemonIndexes.includes(pokemonChain.evolves_from_species_id))
                             .map((pokemonspecy: { id: any; }) => pokemonspecy.id)
                         currentStage++
                     }
-                    return { id: pokemonId, evolutionStage: currentStage }
+                    return { id: pokemon.id, evolutionStage: currentStage }
                 })
                 .filter((pokemon: { evolutionStage: number | undefined; }) => pokemon.evolutionStage === this.evolutionStage)
                 .map((pokemon: { id: any; }) => pokemon.id)
