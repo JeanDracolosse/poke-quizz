@@ -44,6 +44,19 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
         selectedColor, selectedEvolutionStage, selectedBaby, selectedLegendary, selectedMythical, selectedEvolve,
     ].some(criterion => criterion !== null)
 
+    function clearResults() {
+        setNumberOfPokemon(null)
+        setPokemonList([])
+        setSearchFailed(false)
+    }
+
+    function changeCriterion(setCriterion: (value: string | null) => void) {
+        return (value: string | null) => {
+            setCriterion(value)
+            clearResults()
+        }
+    }
+
     async function handleSearch() {
         setExpanded(false)
         let graphqlQueryBuilder: PokemonQueryBuilder = new PokemonQueryBuilder()
@@ -93,8 +106,7 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
             pokemonFullList = await fetchPokemonNames(graphqlQueryBuilder, types)
         } catch (error) {
             console.error(error)
-            setNumberOfPokemon(null)
-            setPokemonList([])
+            clearResults()
             setSearchFailed(true)
             return
         } finally {
@@ -123,7 +135,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: a.name
                     }))}
                     value={selectedType}
-                    onChange={setSelectedType}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedType)}
                     allowDeselect
                 />
                 <Select
@@ -134,7 +147,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: a.name
                     }))}
                     value={selectedAbility}
-                    onChange={setSelectedAbility}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedAbility)}
                     allowDeselect
                 />
                 <Select
@@ -145,7 +159,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: a.name
                     }))}
                     value={selectedMove}
-                    onChange={setSelectedMove}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedMove)}
                     allowDeselect
                 />
             </Grid.Col>
@@ -161,7 +176,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: evolutionStage.toString()
                     }))}
                     value={selectedEvolutionStage}
-                    onChange={setSelectedEvolutionStage}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedEvolutionStage)}
                     allowDeselect
                 />
                 <Select
@@ -172,7 +188,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: evolve === 1 ? "Oui" : "Non"
                     }))}
                     value={selectedEvolve}
-                    onChange={setSelectedEvolve}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedEvolve)}
                     allowDeselect
                 />
             </Grid.Col>
@@ -189,7 +206,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: generation.toString()
                     }))}
                     value={selectedGeneration}
-                    onChange={setSelectedGeneration}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedGeneration)}
                     allowDeselect
                 />
             </Grid.Col>
@@ -204,7 +222,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: baby === 1 ? "Oui" : "Non"
                     }))}
                     value={selectedBaby}
-                    onChange={setSelectedBaby}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedBaby)}
                     allowDeselect
                 />
                 <Select
@@ -215,7 +234,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: mythical === 1 ? "Oui" : "Non"
                     }))}
                     value={selectedMythical}
-                    onChange={setSelectedMythical}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedMythical)}
                     allowDeselect
                 />
                 <Select
@@ -226,7 +246,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: legendary === 1 ? "Oui" : "Non"
                     }))}
                     value={selectedLegendary}
-                    onChange={setSelectedLegendary}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedLegendary)}
                     allowDeselect
                 />
             </Grid.Col>
@@ -240,7 +261,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: a.name
                     }))}
                     value={selectedShape}
-                    onChange={setSelectedShape}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedShape)}
                     allowDeselect
                 />
                 <Select
@@ -251,7 +273,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: a.name
                     }))}
                     value={selectedEggGroup}
-                    onChange={setSelectedEggGroup}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedEggGroup)}
                     allowDeselect
                 />
                 <Select
@@ -262,7 +285,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: a.name
                     }))}
                     value={selectedHabitat}
-                    onChange={setSelectedHabitat}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedHabitat)}
                     allowDeselect
                 />
                 <Select
@@ -273,7 +297,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                         label: a.name
                     }))}
                     value={selectedColor}
-                    onChange={setSelectedColor}
+                    disabled={isSearching}
+                    onChange={changeCriterion(setSelectedColor)}
                     allowDeselect
                 />
             </Grid.Col>
