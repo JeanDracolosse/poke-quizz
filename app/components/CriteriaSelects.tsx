@@ -37,6 +37,7 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
 
     const [pokemonList, setPokemonList] = useState<string[][]>([]);
     const [searchFailed, setSearchFailed] = useState(false);
+    const [isSearching, setIsSearching] = useState(false);
 
     const hasCriteria = [
         selectedGeneration, selectedAbility, selectedType, selectedMove, selectedShape, selectedEggGroup, selectedHabitat,
@@ -87,6 +88,7 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
         }
 
         let pokemonFullList: string[]
+        setIsSearching(true)
         try {
             pokemonFullList = await fetchPokemonNames(graphqlQueryBuilder)
         } catch (error) {
@@ -95,6 +97,8 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
             setPokemonList([])
             setSearchFailed(true)
             return
+        } finally {
+            setIsSearching(false)
         }
 
         setSearchFailed(false)
@@ -277,7 +281,7 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                 <Flex gap="xl"
                     justify="flex-start"
                     align="center">
-                    <Button onClick={handleSearch} disabled={!hasCriteria}>
+                    <Button onClick={handleSearch} disabled={!hasCriteria} loading={isSearching}>
                         C'est parti !
                     </Button>
                     {!hasCriteria && <Text>Choisissez au moins un critère.</Text>}
