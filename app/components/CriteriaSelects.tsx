@@ -4,6 +4,9 @@ import { useState } from "react";
 import PokemonQueryBuilder from "../util/PokemonQueryBuilder";
 import fetchPokemonNames from "../util/fetchPokemonNames";
 import { type Criteria, type Criterion, drawCriteria, isLearnable, MAX_VALUES, NO_CRITERIA } from "../util/criteria";
+import {
+    ColorIcon, renderColorOption, renderShapeOption, renderTypeOption, renderTypePill, ShapeIcon,
+} from "./CriteriaOptions";
 import { CHUNK_SIZE } from "../Constants";
 import { Alert, MultiSelect, NumberInput, Select, Table, Button, Spoiler, Grid, Text, Title, Flex } from '@mantine/core';
 
@@ -159,7 +162,11 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
             <Grid.Col span={12}>
                 <Title order={3}>Critères stratégiques</Title>
 
-                <MultiSelect label="Type" {...multiSelectProps("type")} />
+                <MultiSelect
+                    label="Type"
+                    {...multiSelectProps("type")}
+                    renderOption={renderTypeOption}
+                    renderPill={renderTypePill} />
                 <MultiSelect label="Talent" {...multiSelectProps("ability")} />
                 <MultiSelect label="Attaque" {...multiSelectProps("move")} />
             </Grid.Col>
@@ -188,10 +195,18 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
             <Grid.Col span={12}>
                 <Title order={3}>Critères du Pokédex</Title>
 
-                <Select label="Forme" {...selectProps("shape")} />
+                <Select
+                    label="Forme"
+                    {...selectProps("shape")}
+                    renderOption={renderShapeOption}
+                    leftSection={criteria.shape[0] && <ShapeIcon id={criteria.shape[0]} />} />
                 <MultiSelect label="Groupe d'oeuf" {...multiSelectProps("eggGroup")} />
                 <Select label="Habitat" {...selectProps("habitat")} />
-                <Select label="Couleur" {...selectProps("color")} />
+                <Select
+                    label="Couleur"
+                    {...selectProps("color")}
+                    renderOption={renderColorOption}
+                    leftSection={criteria.color[0] && <ColorIcon id={criteria.color[0]} />} />
             </Grid.Col>
 
             <Grid.Col span={12}>
