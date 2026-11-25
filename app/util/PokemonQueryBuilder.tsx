@@ -310,14 +310,15 @@ class PokemonQueryBuilder {
                         .map((pokemonspecy: { id: any; }) => pokemonspecy.id)
                     let currentStage = 1
 
-                    while (!currentPokemonIndexes.includes(speciesId)) {
+                    while (currentPokemonIndexes.length > 0 && !currentPokemonIndexes.includes(speciesId)) {
                         currentPokemonIndexes = pokemonspecies
                             .filter(pokemonChain =>
                                 currentPokemonIndexes.includes(pokemonChain.evolves_from_species_id))
                             .map((pokemonspecy: { id: any; }) => pokemonspecy.id)
                         currentStage++
                     }
-                    return { id: pokemon.id, evolutionStage: currentStage }
+                    const isReachable = currentPokemonIndexes.length > 0
+                    return { id: pokemon.id, evolutionStage: isReachable ? currentStage : undefined }
                 })
                 .filter((pokemon: { evolutionStage: number | undefined; }) => pokemon.evolutionStage === this.evolutionStage)
                 .map((pokemon: { id: any; }) => pokemon.id)

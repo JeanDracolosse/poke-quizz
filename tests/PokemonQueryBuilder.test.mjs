@@ -97,3 +97,16 @@ test("whenFormatReponseWithEvolutionStage_thenKeepsAlternateForms", () => {
   // Then
   assert.deepEqual(names, ["Espèce 38", "Feunard d'Alola"]);
 });
+
+test("whenFormatReponseWithUnreachableSpecies_thenExcludesIt", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withEvolutionStage(2);
+  const chain = [{ id: 1, evolves_from_species_id: null }, { id: 3, evolves_from_species_id: 2 }];
+  const response = aResponse(aPokemon({ id: 3, chain }));
+
+  // When
+  const names = builder.formatReponse(response, FRENCH);
+
+  // Then
+  assert.deepEqual(names, []);
+});
