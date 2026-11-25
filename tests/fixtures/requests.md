@@ -7,3 +7,4 @@
 | 3 | 2026-11-25T21:39:16.463Z | forms with no generation row, exceptions, mega/gmax not battle-only (6 aliases, 50 rows in total) | 200 | reserve.query.graphql, reserve.response.json |
 | 4 | 2026-11-25T21:54:19.961Z | alternate forms (id over 10000) with stats and types | 200 | alternates.query.graphql, alternates.response.json |
 | 5 | 2026-11-25T21:54:43.017Z | base Pokemon of the alternate forms, with stats, types and form types | 200 | bases.query.graphql, bases.response.json |
+| 6 | 2026-11-25T22:09:04.546Z | alternate forms without moves or abilities | 200 | learnsets.query.graphql, learnsets.response.json |

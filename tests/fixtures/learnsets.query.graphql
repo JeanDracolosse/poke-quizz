@@ -1,0 +1,4 @@
+query {
+  withoutMoves: pokemon(where: { id: { _gt: 10000 }, _not: { pokemonmoves: {} } }, order_by: { id: asc }, limit: 400) { id name }
+  withoutAbilities: pokemon(where: { id: { _gt: 10000 }, _not: { pokemonabilities: {} } }, order_by: { id: asc }, limit: 400) { id name }
+}

@@ -102,6 +102,18 @@ test("whenFormatReponseWithGeneration_thenIgnoresDuplicatesOfOlderForms", () => 
   assert.deepEqual([...ninth, ...seventh], []);
 });
 
+test("whenCheckingRecordedLearnsets_thenOnlyDuplicatesHaveNoMoves", () => {
+  // Given
+  const duplicateIds = Object.values(DUPLICATE_FORMS).flat();
+
+  // When
+  const { withoutMoves } = JSON.parse(fs.readFileSync(new URL("./fixtures/learnsets.response.json", import.meta.url), "utf8")).data;
+
+  // Then
+  assert.equal(withoutMoves.length, 34);
+  assert.deepEqual(withoutMoves.filter(({ id }) => !duplicateIds.includes(id)), []);
+});
+
 test("whenFormatReponseWithGenerationNine_thenKeepsOnlyFormsOfItsVersionGroups", () => {
   // Given
   const withoutRows = recorded.filter(pokemon => pokemon.pokemonforms.some(form => form.pokemonformgenerations.length === 0));
