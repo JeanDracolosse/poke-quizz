@@ -1,0 +1,19 @@
+query {
+  pokemon(where: { id: { _gt: 10000 } }, order_by: { id: asc }, limit: 400) {
+    id
+    name
+    pokemonstats { base_stat stat { id } }
+    pokemontypes { type { id } }
+    pokemonforms {
+      id
+      form_name
+      is_default
+      is_battle_only
+      is_mega
+      version_group_id
+      pokemonformgenerations { generation_id }
+      pokemonformnames(where: { language_id: { _eq: 5 } }) { language_id pokemon_name }
+    }
+    pokemonspecy { id generation_id }
+  }
+}
