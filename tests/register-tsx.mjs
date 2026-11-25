@@ -20,7 +20,11 @@ registerHooks({
       return nextLoad(url, context);
     }
     const { outputText } = ts.transpileModule(fs.readFileSync(fileURLToPath(url), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      compilerOptions: {
+        jsx: ts.JsxEmit.ReactJSX,
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ES2022,
+      },
     });
     return { format: "module", source: outputText, shortCircuit: true };
   },

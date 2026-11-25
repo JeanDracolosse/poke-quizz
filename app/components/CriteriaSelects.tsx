@@ -4,7 +4,7 @@ import { useState } from "react";
 import PokemonQueryBuilder from "../util/PokemonQueryBuilder";
 import fetchPokemonNames from "../util/fetchPokemonNames";
 import { CHUNK_SIZE } from "../Constants";
-import { Alert, Select, Table, Button, Spoiler, Container, Box, Grid, Title, Flex, Center } from '@mantine/core';
+import { Alert, Select, Table, Button, Spoiler, Container, Box, Grid, Text, Title, Flex, Center } from '@mantine/core';
 
 
 export type Props = {
@@ -37,6 +37,11 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
 
     const [pokemonList, setPokemonList] = useState<string[][]>([]);
     const [searchFailed, setSearchFailed] = useState(false);
+
+    const hasCriteria = [
+        selectedGeneration, selectedAbility, selectedType, selectedMove, selectedShape, selectedEggGroup, selectedHabitat,
+        selectedColor, selectedEvolutionStage, selectedBaby, selectedLegendary, selectedMythical, selectedEvolve,
+    ].some(criterion => criterion !== null)
 
     async function handleSearch() {
         setExpanded(false)
@@ -272,9 +277,10 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                 <Flex gap="xl"
                     justify="flex-start"
                     align="center">
-                    <Button onClick={handleSearch}>
+                    <Button onClick={handleSearch} disabled={!hasCriteria}>
                         C'est parti !
                     </Button>
+                    {!hasCriteria && <Text>Choisissez au moins un critère.</Text>}
                     <Title order={4} className={numberOfPokemon === null ? "hidden" : "block"}>
                         {"Nombre total: " + numberOfPokemon}
                     </Title>
