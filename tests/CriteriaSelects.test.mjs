@@ -22,13 +22,14 @@ test("whenRenderWithoutCriteria_thenDisablesSearch", () => {
   assert.match(html, /Choisissez au moins un critère/);
 });
 
-test("whenRender_thenShowsMultiselects", () => {
+test("whenRender_thenShowsRandomButtonAndMultiselects", () => {
   // Given
 
   // When
   const html = render();
 
   // Then
+  assert.match(html, /Au hasard/);
   assert.equal(html.match(/mantine-MultiSelect-root/g).length, 4);
 });
 
@@ -45,7 +46,7 @@ test("whenRenderWithoutResults_thenHidesCountAndList", () => {
 test("whenRender_thenShowsAllCriteria", () => {
   // Given
   const expected = [
-    "Type", "Talent", "Attaque", "Stade d&#x27;évolution", "Stade final", "Génération", "Bébé", "Fabuleux", "Légendaire",
+    "Nombre de critères aléatoires", "Type", "Talent", "Attaque", "Stade d&#x27;évolution", "Stade final", "Génération", "Bébé", "Fabuleux", "Légendaire",
     "Forme", "Groupe d&#x27;oeuf", "Habitat", "Couleur",
   ];
 

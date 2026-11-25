@@ -3,9 +3,9 @@
 import { useState } from "react";
 import PokemonQueryBuilder from "../util/PokemonQueryBuilder";
 import fetchPokemonNames from "../util/fetchPokemonNames";
-import { type Criteria, type Criterion, MAX_VALUES, NO_CRITERIA } from "../util/criteria";
+import { type Criteria, type Criterion, drawCriteria, isLearnable, MAX_VALUES, NO_CRITERIA } from "../util/criteria";
 import { CHUNK_SIZE } from "../Constants";
-import { Alert, MultiSelect, Select, Table, Button, Spoiler, Grid, Text, Title, Flex } from '@mantine/core';
+import { Alert, MultiSelect, NumberInput, Select, Table, Button, Spoiler, Grid, Text, Title, Flex } from '@mantine/core';
 
 type Option = { id: string, name: string };
 
@@ -25,6 +25,7 @@ const YES = "1";
 const YES_NO_DATA: SelectData = [{ value: YES, label: "Oui" }, { value: "2", label: "Non" }];
 const EVOLUTION_STAGE_DATA = toNumberData(3);
 const GENERATION_DATA = toNumberData(9);
+const MAX_RANDOM_CRITERIA = 13;
 
 function toSelectData(options: Option[]): SelectData {
     return options.map(({ id, name }) => ({ value: id, label: name }));
@@ -32,6 +33,13 @@ function toSelectData(options: Option[]): SelectData {
 
 function toNumberData(max: number): SelectData {
     return Array.from({ length: max }, (_, n) => (n + 1).toString()).map(value => ({ value, label: value }));
+}
+
+function findDrawableValues(data: Record<Criterion, SelectData>): Criteria {
+    const values = Object.fromEntries(
+        Object.entries(data).map(([criterion, options]) => [criterion, options.map(({ value }) => value)])
+    ) as Criteria;
+    return { ...values, move: values.move.filter(isLearnable) };
 }
 
 function toRows(names: string[]): string[][] {
@@ -45,6 +53,7 @@ function toRows(names: string[]): string[][] {
 export default function CriteriaSelects({ abilities, types, moves, shapes, eggGroups, habitats, colors }: Props) {
     const [expanded, setExpanded] = useState(false);
     const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
+    const [randomCount, setRandomCount] = useState<number | string>(2);
     const [results, setResults] = useState<string[] | null>(null);
     const [searchFailed, setSearchFailed] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
@@ -128,6 +137,25 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
 
     return (
         <Grid gap="md" rowGap="xl" columnGap="sm">
+            <Grid.Col span={12}>
+                <Flex gap="md" align="flex-end">
+                    <NumberInput
+                        label="Nombre de critères aléatoires"
+                        value={randomCount}
+                        onChange={setRandomCount}
+                        min={1}
+                        max={MAX_RANDOM_CRITERIA}
+                        allowDecimal={false}
+                        disabled={isSearching} />
+                    <Button
+                        variant="light"
+                        onClick={() => changeCriteria(drawCriteria(Number(randomCount), findDrawableValues(data)))}
+                        disabled={isSearching || Number(randomCount) < 1}>
+                        Au hasard
+                    </Button>
+                </Flex>
+            </Grid.Col>
+
             <Grid.Col span={12}>
                 <Title order={3}>Critères stratégiques</Title>
 
