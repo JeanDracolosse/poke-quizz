@@ -6,8 +6,8 @@ import "./globals.css";
 import { MantineProvider, mantineHtmlProps } from '@mantine/core';
 
 export const metadata = {
-  title: 'My Mantine app',
-  description: 'I have followed setup instructions carefully',
+  title: 'Poké Quizz',
+  description: 'Trouvez les Pokémon qui correspondent à vos critères',
 };
 
 export default function RootLayout({
@@ -16,7 +16,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" {...mantineHtmlProps} suppressHydrationWarning>
+    <html lang="fr" {...mantineHtmlProps} suppressHydrationWarning>
       <body>
         <MantineProvider>{children}</MantineProvider>
       </body>
