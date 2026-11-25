@@ -110,3 +110,29 @@ test("whenFormatReponseWithUnreachableSpecies_thenExcludesIt", () => {
   // Then
   assert.deepEqual(names, []);
 });
+
+test("whenFormatReponseWithStageAndNullChain_thenExcludesPokemon", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withEvolutionStage(1);
+  const response = aResponse(aPokemon({ id: 1 }), aPokemon({ id: 2, chain: null }));
+
+  // When
+  const names = builder.formatReponse(response, FRENCH);
+
+  // Then
+  assert.deepEqual(names, ["Espèce 1"]);
+});
+
+for (const [evolves, expected] of [[true, []], [false, ["Espèce 2"]]]) {
+  test(`whenFormatReponseWithEvolve${evolves}AndNullChain_thenTreatsItAsNotEvolving`, () => {
+    // Given
+    const builder = new PokemonQueryBuilder().withEvolve(evolves);
+    const response = aResponse(aPokemon({ id: 2, chain: null }));
+
+    // When
+    const names = builder.formatReponse(response, FRENCH);
+
+    // Then
+    assert.deepEqual(names, expected);
+  });
+}

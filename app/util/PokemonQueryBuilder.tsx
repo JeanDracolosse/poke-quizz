@@ -286,13 +286,14 @@ class PokemonQueryBuilder {
 
         if (this.evolves !== undefined) {
             const evolvesPokemonList = pokemonList.filter(
-                (pokemon: { pokemonspecy: { evolutionchain: { pokemonspecies: any[]; }; id: any; }; }) => {
+                (pokemon: { pokemonspecy: { evolutionchain: { pokemonspecies: any[]; } | null; id: any; }; }) => {
+                    const pokemonspecies = pokemon.pokemonspecy.evolutionchain?.pokemonspecies ?? []
                     if (this.evolves) {
-                        return pokemon.pokemonspecy.evolutionchain.pokemonspecies.some(
+                        return pokemonspecies.some(
                             pokemonSpecy =>
                                 pokemonSpecy.evolves_from_species_id === pokemon.pokemonspecy.id)
                     } else {
-                        return pokemon.pokemonspecy.evolutionchain.pokemonspecies.every(
+                        return pokemonspecies.every(
                             pokemonSpecy =>
                                 pokemonSpecy.evolves_from_species_id !== pokemon.pokemonspecy.id)
                     }
@@ -302,9 +303,9 @@ class PokemonQueryBuilder {
 
         if (this.evolutionStage !== undefined) {
             const evolvesPokemonList = pokemonList.map(
-                (pokemon: { id: any; pokemonspecy: { evolutionchain: { pokemonspecies: any[]; }; id: any; }; }) => {
+                (pokemon: { id: any; pokemonspecy: { evolutionchain: { pokemonspecies: any[]; } | null; id: any; }; }) => {
                     const speciesId = pokemon.pokemonspecy.id
-                    const pokemonspecies = pokemon.pokemonspecy.evolutionchain.pokemonspecies
+                    const pokemonspecies = pokemon.pokemonspecy.evolutionchain?.pokemonspecies ?? []
 
                     let currentPokemonIndexes = pokemonspecies.filter(pokemonChain => pokemonChain.evolves_from_species_id === null)
                         .map((pokemonspecy: { id: any; }) => pokemonspecy.id)
