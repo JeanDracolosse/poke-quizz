@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import PokemonQueryBuilder from "../app/util/PokemonQueryBuilder.tsx";
+
+const FRENCH = 5;
+
+function aPokemon({ id = 1, speciesId = id, generations = [1], formNames = [], speciesNames = [{ language_id: FRENCH, name: `Espèce ${speciesId}` }], chain = [{ id: speciesId, evolves_from_species_id: null }] } = {}) {
+  return {
+    id,
+    pokemonforms: [{
+      pokemonformgenerations: generations.map(generation_id => ({ generation_id })),
+      pokemonformnames: formNames,
+    }],
+    pokemonspecy: {
+      id: speciesId,
+      evolutionchain: chain && { pokemonspecies: chain },
+      pokemonspeciesnames: speciesNames,
+    },
+  };
+}
+
+function aResponse(...pokemon) {
+  return { data: { pokemon } };
+}
+
+test("whenFormatReponse_thenReturnsNamesInRequestedLanguage", () => {
+  // Given
+  const builder = new PokemonQueryBuilder();
+  const response = aResponse(aPokemon({ id: 1 }), aPokemon({ id: 2, formNames: [{ language_id: FRENCH, pokemon_name: "Forme 2" }] }));
+
+  // When
+  const names = builder.formatReponse(response, FRENCH);
+
+  // Then
+  assert.deepEqual(names, ["Espèce 1", "Forme 2"]);
+});
