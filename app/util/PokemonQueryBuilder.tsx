@@ -6,6 +6,8 @@ import {
 } from "./formRules";
 
 type PokemonForm = {
+    id: number;
+    is_default: boolean;
     is_battle_only: boolean;
     pokemonformtypes?: { type: { id: number; }; }[];
     pokemonformgenerations: { generation_id: number; }[];
@@ -43,7 +45,14 @@ function findCountedForms(pokemon: Pokemon): PokemonForm[] {
     if (TYPED_FORM_POKEMON_IDS.includes(pokemon.id)) {
         return pokemon.pokemonforms.filter(form => findFormType(form) !== UNKNOWN_TYPE_ID);
     }
-    return [pokemon.pokemonforms.find(form => !form.is_battle_only) ?? pokemon.pokemonforms[0]];
+    return pokemon.pokemonforms.toSorted(compareForms).slice(0, 1);
+}
+
+// PokeAPI doesn't guarantee the order of forms.
+function compareForms(a: PokemonForm, b: PokemonForm): number {
+    return Number(a.is_battle_only) - Number(b.is_battle_only)
+        || Number(b.is_default) - Number(a.is_default)
+        || a.id - b.id;
 }
 
 function findEntryName(pokemon: Pokemon, form: PokemonForm, languageId: number, typeNames: Record<string, string>) {
@@ -100,6 +109,8 @@ class PokemonQueryBuilder {
         this.fields = `
         id
         pokemonforms {
+          id
+          is_default
           is_battle_only
           pokemonformtypes {
             type {

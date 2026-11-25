@@ -149,6 +149,20 @@ test("whenCheckingRecordedLearnsets_thenOnlyDuplicatesHaveNoMoves", () => {
   assert.deepEqual(withoutMoves.filter(({ id }) => !duplicateIds.includes(id)), []);
 });
 
+test("whenFormatReponseWithFormsInAnyOrder_thenUsesSameForm", () => {
+  // Given
+  const pokemon = [...byId(869, 716, 421)];
+  const reversed = pokemon.map(p => ({ ...p, pokemonforms: p.pokemonforms.toReversed() }));
+
+  // When
+  const names = respond(new PokemonQueryBuilder(), reversed);
+  const eighth = respond(new PokemonQueryBuilder().withGeneration(8), reversed);
+
+  // Then
+  assert.deepEqual(names, respond(new PokemonQueryBuilder(), pokemon));
+  assert.deepEqual(eighth, ["Charmilly Lait Vanille Fraise en Sucre"]);
+});
+
 test("whenFormatReponseWithGenerationNine_thenKeepsOnlyFormsOfItsVersionGroups", () => {
   // Given
   const withoutRows = recorded.filter(pokemon => pokemon.pokemonforms.some(form => form.pokemonformgenerations.length === 0));
