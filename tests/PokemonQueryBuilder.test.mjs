@@ -3,6 +3,7 @@ import { test } from "node:test";
 import PokemonQueryBuilder from "../app/util/PokemonQueryBuilder.tsx";
 
 const FRENCH = 5;
+const ENGLISH = 9;
 
 function aPokemon({ id = 1, speciesId = id, generations = [1], formNames = [], speciesNames = [{ language_id: FRENCH, name: `Espèce ${speciesId}` }], chain = [{ id: speciesId, evolves_from_species_id: null }] } = {}) {
   return {
@@ -33,6 +34,37 @@ test("whenFormatReponse_thenReturnsNamesInRequestedLanguage", () => {
 
   // Then
   assert.deepEqual(names, ["Espèce 1", "Forme 2"]);
+});
+
+test("whenFormatReponseWithoutFrenchFormName_thenUsesSpeciesName", () => {
+  // Given
+  const builder = new PokemonQueryBuilder();
+  const response = aResponse(aPokemon({ id: 3, formNames: [{ language_id: ENGLISH, pokemon_name: "Form 3" }] }));
+
+  // When
+  const names = builder.formatReponse(response, FRENCH);
+
+  // Then
+  assert.deepEqual(names, ["Espèce 3"]);
+});
+
+test("whenFormatReponseWithoutAnyFrenchName_thenUsesEnglishName", () => {
+  // Given
+  const builder = new PokemonQueryBuilder();
+  const response = aResponse(
+    aPokemon({ id: 3, speciesNames: [{ language_id: ENGLISH, name: "Species 3" }] }),
+    aPokemon({
+      id: 4,
+      formNames: [{ language_id: ENGLISH, pokemon_name: "Form 4" }],
+      speciesNames: [{ language_id: ENGLISH, name: "Species 4" }],
+    }),
+  );
+
+  // When
+  const names = builder.formatReponse(response, FRENCH);
+
+  // Then
+  assert.deepEqual(names, ["Species 3", "Form 4"]);
 });
 
 test("whenBuildWithGenerationNine_thenFiltersOnNullGeneration", () => {

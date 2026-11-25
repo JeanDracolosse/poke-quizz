@@ -1,3 +1,6 @@
+// English
+const FALLBACK_LANG_ID = 9;
+
 // PokeAPI stores this generation as a null generation_id.
 const NULL_GENERATION = 9;
 
@@ -261,17 +264,15 @@ class PokemonQueryBuilder {
 
         let resultPokemonList = pokemonList.map((pokemon: { id: any; pokemonforms: { pokemonformnames: any[]; }[]; pokemonspecy: { pokemonspeciesnames: any[]; }; }) => {
             const id = pokemon.id
-            let name
-            if (pokemon.pokemonforms[0].pokemonformnames.length > 0) {
-                name = pokemon.pokemonforms[0].pokemonformnames
-                    .find(pokemonform => pokemonform.language_id === languageId)
-                    .pokemon_name
-            } else {
-                name = pokemon.pokemonspecy.pokemonspeciesnames
-                    .find(pokemonspecy => pokemonspecy.language_id === languageId)
-                    .name
-            }
-            return { id, name }
+            const findName = (language: number) =>
+                pokemon.pokemonforms[0].pokemonformnames
+                    .find(pokemonform => pokemonform.language_id === language)
+                    ?.pokemon_name
+                || pokemon.pokemonspecy.pokemonspeciesnames
+                    .find(pokemonspecy => pokemonspecy.language_id === language)
+                    ?.name
+
+            return { id, name: findName(languageId) ?? findName(FALLBACK_LANG_ID) }
         })
 
         if (this.generation) {
