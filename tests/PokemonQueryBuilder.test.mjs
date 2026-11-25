@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
 import PokemonQueryBuilder from "../app/util/PokemonQueryBuilder.tsx";
 
@@ -18,6 +19,10 @@ function aPokemon({ id = 1, speciesId = id, generations = [1], formNames = [], s
       pokemonspeciesnames: speciesNames,
     },
   };
+}
+
+function readFixture(name) {
+  return JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.response.json`, import.meta.url), "utf8")).data;
 }
 
 function aResponse(...pokemon) {
@@ -67,7 +72,7 @@ test("whenFormatReponseWithoutAnyFrenchName_thenUsesEnglishName", () => {
   assert.deepEqual(names, ["Species 3", "Form 4"]);
 });
 
-test("whenBuildWithGenerationNine_thenFiltersOnNullGeneration", () => {
+test("whenBuildWithGenerationNine_thenFiltersOnFormsWithoutGenerationRows", () => {
   // Given
   const builder = new PokemonQueryBuilder().withGeneration(9);
 
@@ -75,7 +80,7 @@ test("whenBuildWithGenerationNine_thenFiltersOnNullGeneration", () => {
   const query = builder.build();
 
   // Then
-  assert.match(query, /generation_id: \{ _is_null: true \}/);
+  assert.match(query, /pokemonforms: \{ is_battle_only: \{ _eq: false \}, _not: \{ pokemonformgenerations: \{ {2}\} \} \}/);
 });
 
 test("whenBuildWithOtherGeneration_thenFiltersOnItsId", () => {
@@ -92,7 +97,7 @@ test("whenBuildWithOtherGeneration_thenFiltersOnItsId", () => {
 test("whenFormatReponseWithGenerationNine_thenKeepsOnlyPokemonIntroducedInIt", () => {
   // Given
   const builder = new PokemonQueryBuilder().withGeneration(9);
-  const response = aResponse(aPokemon({ id: 1, generations: [1, 8, null] }), aPokemon({ id: 906, generations: [null] }));
+  const response = aResponse(aPokemon({ id: 1, generations: [1, 8] }), aPokemon({ id: 906, generations: [] }));
 
   // When
   const names = builder.formatReponse(response, FRENCH);
@@ -101,16 +106,29 @@ test("whenFormatReponseWithGenerationNine_thenKeepsOnlyPokemonIntroducedInIt", (
   assert.deepEqual(names, ["Espèce 906"]);
 });
 
-test("whenFormatReponseWithOlderGeneration_thenKeepsPokemonAlsoInGenerationNine", () => {
+test("whenFormatReponseWithOlderGeneration_thenExcludesGenerationNine", () => {
   // Given
   const builder = new PokemonQueryBuilder().withGeneration(1);
-  const response = aResponse(aPokemon({ id: 1, generations: [1, 8, null] }));
+  const response = aResponse(aPokemon({ id: 1, generations: [1, 8] }), aPokemon({ id: 906, generations: [] }));
 
   // When
   const names = builder.formatReponse(response, FRENCH);
 
   // Then
   assert.deepEqual(names, ["Espèce 1"]);
+});
+
+test("whenFormatReponseWithRecordedGenerationNine_thenKeepsPaldeanFormsAndExcludesAlcremie", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withGeneration(9);
+  const recorded = [...readFixture("forms").pokemon, ...readFixture("reserve").noRowsBase]
+    .filter(pokemon => [906, 1025, 10253, 869].includes(pokemon.id));
+
+  // When
+  const names = builder.formatReponse(aResponse(...recorded), FRENCH);
+
+  // Then
+  assert.deepEqual(new Set(names), new Set(["Poussacha", "Pêchaminus", "Axoloto de Paldea"]));
 });
 
 test("whenFormatReponseWithEvolutionStage_thenKeepsAlternateForms", () => {

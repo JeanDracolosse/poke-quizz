@@ -1,8 +1,8 @@
 // English
 const FALLBACK_LANG_ID = 9;
 
-// PokeAPI stores this generation as a null generation_id.
-const NULL_GENERATION = 9;
+// PokeAPI has no generation rows for the forms of this generation.
+const GENERATION_WITHOUT_ROWS = 9;
 
 class PokemonQueryBuilder {
     where: {
@@ -34,9 +34,10 @@ class PokemonQueryBuilder {
             pokemonformgenerations?: {
                 generation_id?: {
                     _eq: number;
-                } | {
-                    _is_null: boolean;
                 };
+            };
+            _not?: {
+                pokemonformgenerations: Record<string, never>;
             };
             is_battle_only: {
                 _eq: boolean;
@@ -86,11 +87,15 @@ class PokemonQueryBuilder {
     }
 
     withGeneration(generationId: number) {
-        this.where.pokemonforms.pokemonformgenerations = {
-            generation_id: generationId === NULL_GENERATION
-                ? { _is_null: true }
-                : { _eq: generationId },
-        };
+        if (generationId === GENERATION_WITHOUT_ROWS) {
+            this.where.pokemonforms._not = { pokemonformgenerations: {} };
+        } else {
+            this.where.pokemonforms.pokemonformgenerations = {
+                generation_id: {
+                    _eq: generationId,
+                },
+            };
+        }
 
         this.generation = generationId
 
@@ -279,7 +284,8 @@ class PokemonQueryBuilder {
             const generationPokemonIdList = pokemonList.filter(
                 (pokemon: { pokemonforms: { pokemonformgenerations: any[]; }[]; }) =>
                     Math.min(
-                        ...pokemon.pokemonforms[0].pokemonformgenerations.map((generation: { generation_id: number | null; }) => generation.generation_id ?? NULL_GENERATION)
+                        GENERATION_WITHOUT_ROWS,
+                        ...pokemon.pokemonforms[0].pokemonformgenerations.map((generation: { generation_id: any; }) => generation.generation_id)
                     ) === this.generation
             ).map((pokemon: { id: any; }) => pokemon.id)
             resultPokemonList = resultPokemonList.filter((pokemon: { id: any; }) => generationPokemonIdList.includes(pokemon.id))
