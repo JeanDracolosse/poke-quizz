@@ -3,8 +3,9 @@
 import { useState } from "react";
 import PokemonQueryBuilder from "../util/PokemonQueryBuilder";
 import fetchPokemonNames from "../util/fetchPokemonNames";
+import { type Criteria, type Criterion, MAX_VALUES, NO_CRITERIA } from "../util/criteria";
 import { CHUNK_SIZE } from "../Constants";
-import { Alert, Select, Table, Button, Spoiler, Grid, Text, Title, Flex } from '@mantine/core';
+import { Alert, MultiSelect, Select, Table, Button, Spoiler, Grid, Text, Title, Flex } from '@mantine/core';
 
 type Option = { id: string, name: string };
 
@@ -18,31 +19,19 @@ export type Props = {
     colors: Option[];
 };
 
-const NO_CRITERIA = {
-    generation: null,
-    ability: null,
-    type: null,
-    move: null,
-    shape: null,
-    eggGroup: null,
-    habitat: null,
-    color: null,
-    evolutionStage: null,
-    baby: null,
-    legendary: null,
-    mythical: null,
-    evolve: null,
-};
-
-type Criterion = keyof typeof NO_CRITERIA;
+type SelectData = { value: string, label: string }[];
 
 const YES = "1";
-const YES_NO_DATA = [{ value: YES, label: "Oui" }, { value: "2", label: "Non" }];
-const EVOLUTION_STAGE_DATA = ["1", "2", "3"];
-const GENERATION_DATA = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+const YES_NO_DATA: SelectData = [{ value: YES, label: "Oui" }, { value: "2", label: "Non" }];
+const EVOLUTION_STAGE_DATA = toNumberData(3);
+const GENERATION_DATA = toNumberData(9);
 
-function toSelectData(options: Option[]) {
+function toSelectData(options: Option[]): SelectData {
     return options.map(({ id, name }) => ({ value: id, label: name }));
+}
+
+function toNumberData(max: number): SelectData {
+    return Array.from({ length: max }, (_, n) => (n + 1).toString()).map(value => ({ value, label: value }));
 }
 
 function toRows(names: string[]): string[][] {
@@ -55,69 +44,74 @@ function toRows(names: string[]): string[][] {
 
 export default function CriteriaSelects({ abilities, types, moves, shapes, eggGroups, habitats, colors }: Props) {
     const [expanded, setExpanded] = useState(false);
-    const [criteria, setCriteria] = useState<Record<Criterion, string | null>>(NO_CRITERIA);
+    const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
     const [results, setResults] = useState<string[] | null>(null);
     const [searchFailed, setSearchFailed] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
 
-    const hasCriteria = Object.values(criteria).some(value => value !== null)
+    const hasCriteria = Object.values(criteria).some(values => values.length > 0)
 
-    function criterionProps(criterion: Criterion) {
+    const data: Record<Criterion, SelectData> = {
+        generation: GENERATION_DATA,
+        ability: toSelectData(abilities),
+        type: toSelectData(types),
+        move: toSelectData(moves),
+        shape: toSelectData(shapes),
+        eggGroup: toSelectData(eggGroups),
+        habitat: toSelectData(habitats),
+        color: toSelectData(colors),
+        evolutionStage: EVOLUTION_STAGE_DATA,
+        baby: YES_NO_DATA,
+        legendary: YES_NO_DATA,
+        mythical: YES_NO_DATA,
+        evolve: YES_NO_DATA,
+    }
+
+    function changeCriteria(newCriteria: Criteria) {
+        setCriteria(newCriteria)
+        setResults(null)
+        setSearchFailed(false)
+    }
+
+    function selectProps(criterion: Criterion) {
         return {
             placeholder: "Sélectionner une valeur",
-            value: criteria[criterion],
+            data: data[criterion],
+            value: criteria[criterion][0] ?? null,
             disabled: isSearching,
-            onChange: (value: string | null) => {
-                setCriteria(previous => ({ ...previous, [criterion]: value }))
-                setResults(null)
-                setSearchFailed(false)
-            },
+            onChange: (value: string | null) =>
+                changeCriteria({ ...criteria, [criterion]: value === null ? [] : [value] }),
             allowDeselect: true,
+        }
+    }
+
+    function multiSelectProps(criterion: Criterion) {
+        return {
+            placeholder: "Sélectionner des valeurs",
+            data: data[criterion],
+            value: criteria[criterion],
+            maxValues: MAX_VALUES[criterion],
+            disabled: isSearching,
+            onChange: (values: string[]) => changeCriteria({ ...criteria, [criterion]: values }),
         }
     }
 
     async function handleSearch() {
         setExpanded(false)
         const queryBuilder = new PokemonQueryBuilder()
-        if (criteria.generation) {
-            queryBuilder.withGeneration(parseInt(criteria.generation))
-        }
-        if (criteria.ability) {
-            queryBuilder.withAbility(parseInt(criteria.ability))
-        }
-        if (criteria.type) {
-            queryBuilder.withType(parseInt(criteria.type))
-        }
-        if (criteria.move) {
-            queryBuilder.withMove(parseInt(criteria.move))
-        }
-        if (criteria.shape) {
-            queryBuilder.withShape(parseInt(criteria.shape))
-        }
-        if (criteria.eggGroup) {
-            queryBuilder.withEggGroup(parseInt(criteria.eggGroup))
-        }
-        if (criteria.habitat) {
-            queryBuilder.withHabitat(parseInt(criteria.habitat))
-        }
-        if (criteria.color) {
-            queryBuilder.withColor(parseInt(criteria.color))
-        }
-        if (criteria.evolutionStage) {
-            queryBuilder.withEvolutionStage(parseInt(criteria.evolutionStage))
-        }
-        if (criteria.baby) {
-            queryBuilder.withBaby(criteria.baby === YES)
-        }
-        if (criteria.legendary) {
-            queryBuilder.withLegendary(criteria.legendary === YES)
-        }
-        if (criteria.mythical) {
-            queryBuilder.withMythical(criteria.mythical === YES)
-        }
-        if (criteria.evolve) {
-            queryBuilder.withEvolve(criteria.evolve !== YES)
-        }
+        criteria.generation.forEach(id => queryBuilder.withGeneration(parseInt(id)))
+        criteria.ability.forEach(id => queryBuilder.withAbility(parseInt(id)))
+        criteria.type.forEach(id => queryBuilder.withType(parseInt(id)))
+        criteria.move.forEach(id => queryBuilder.withMove(parseInt(id)))
+        criteria.shape.forEach(id => queryBuilder.withShape(parseInt(id)))
+        criteria.eggGroup.forEach(id => queryBuilder.withEggGroup(parseInt(id)))
+        criteria.habitat.forEach(id => queryBuilder.withHabitat(parseInt(id)))
+        criteria.color.forEach(id => queryBuilder.withColor(parseInt(id)))
+        criteria.evolutionStage.forEach(stage => queryBuilder.withEvolutionStage(parseInt(stage)))
+        criteria.baby.forEach(answer => queryBuilder.withBaby(answer === YES))
+        criteria.legendary.forEach(answer => queryBuilder.withLegendary(answer === YES))
+        criteria.mythical.forEach(answer => queryBuilder.withMythical(answer === YES))
+        criteria.evolve.forEach(answer => queryBuilder.withEvolve(answer !== YES))
 
         setIsSearching(true)
         try {
@@ -137,39 +131,39 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
             <Grid.Col span={12}>
                 <Title order={3}>Critères stratégiques</Title>
 
-                <Select label="Type" data={toSelectData(types)} {...criterionProps("type")} />
-                <Select label="Talent" data={toSelectData(abilities)} {...criterionProps("ability")} />
-                <Select label="Attaque" data={toSelectData(moves)} {...criterionProps("move")} />
+                <MultiSelect label="Type" {...multiSelectProps("type")} />
+                <MultiSelect label="Talent" {...multiSelectProps("ability")} />
+                <MultiSelect label="Attaque" {...multiSelectProps("move")} />
             </Grid.Col>
 
             <Grid.Col span={12}>
                 <Title order={3}>Évolutions</Title>
 
-                <Select label="Stade d'évolution" data={EVOLUTION_STAGE_DATA} {...criterionProps("evolutionStage")} />
-                <Select label="Stade final" data={YES_NO_DATA} {...criterionProps("evolve")} />
+                <Select label="Stade d'évolution" {...selectProps("evolutionStage")} />
+                <Select label="Stade final" {...selectProps("evolve")} />
             </Grid.Col>
 
             <Grid.Col span={12}>
                 <Title order={3}>Génération</Title>
 
-                <Select label="Génération" data={GENERATION_DATA} {...criterionProps("generation")} />
+                <Select label="Génération" {...selectProps("generation")} />
             </Grid.Col>
 
             <Grid.Col span={12}>
                 <Title order={3}>Pokémons particuliers</Title>
 
-                <Select label="Bébé" data={YES_NO_DATA} {...criterionProps("baby")} />
-                <Select label="Fabuleux" data={YES_NO_DATA} {...criterionProps("mythical")} />
-                <Select label="Légendaire" data={YES_NO_DATA} {...criterionProps("legendary")} />
+                <Select label="Bébé" {...selectProps("baby")} />
+                <Select label="Fabuleux" {...selectProps("mythical")} />
+                <Select label="Légendaire" {...selectProps("legendary")} />
             </Grid.Col>
 
             <Grid.Col span={12}>
                 <Title order={3}>Critères du Pokédex</Title>
 
-                <Select label="Forme" data={toSelectData(shapes)} {...criterionProps("shape")} />
-                <Select label="Groupe d'oeuf" data={toSelectData(eggGroups)} {...criterionProps("eggGroup")} />
-                <Select label="Habitat" data={toSelectData(habitats)} {...criterionProps("habitat")} />
-                <Select label="Couleur" data={toSelectData(colors)} {...criterionProps("color")} />
+                <Select label="Forme" {...selectProps("shape")} />
+                <MultiSelect label="Groupe d'oeuf" {...multiSelectProps("eggGroup")} />
+                <Select label="Habitat" {...selectProps("habitat")} />
+                <Select label="Couleur" {...selectProps("color")} />
             </Grid.Col>
 
             <Grid.Col span={12}>

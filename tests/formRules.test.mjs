@@ -287,6 +287,17 @@ test("whenFormatReponseWithType_thenKeepsOnlyMatchingTypedForms", () => {
   assert.deepEqual(normal, ["Arceus Normal"]);
 });
 
+test("whenFormatReponseWithTwoTypes_thenExcludesTypedForms", () => {
+  // Given
+  const pokemon = [...ofSpecies(493), ...byId(6)];
+
+  // When
+  const names = respond(new PokemonQueryBuilder().withType(FIRE).withType(3), pokemon);
+
+  // Then
+  assert.deepEqual(names, ["Espèce 6"]);
+});
+
 test("whenFormatReponseWithGeneration_thenUsesGenerationOfEachTypedForm", () => {
   // Given
 

@@ -94,6 +94,42 @@ test("whenFormatReponseWithBattleOnlyFirstForm_thenUsesGenerationOfFirstNormalFo
   assert.deepEqual(names, ["Espèce 716"]);
 });
 
+test("whenBuildWithSeveralValues_thenRequiresAllOfThem", () => {
+  // Given
+  const builder = new PokemonQueryBuilder()
+    .withType(10).withType(3).withAbility(66).withAbility(94).withMove(1).withMove(2).withEggGroup(1).withEggGroup(14);
+
+  // When
+  const query = builder.build();
+
+  // Then
+  for (const id of [10, 3]) {
+    assert.ok(query.includes(`{ _or: [{ pokemontypes: { type: { id: { _eq: ${id} } } } }, { id: { _in: [493, 773] } }] }`));
+  }
+  for (const id of [66, 94]) {
+    assert.ok(query.includes(`{ pokemonabilities: { ability: { id: { _eq: ${id} } } } }`));
+  }
+  for (const id of [1, 2]) {
+    assert.ok(query.includes(`{ pokemonmoves: { move: { id: { _eq: ${id} } } } }`));
+  }
+  for (const id of [1, 14]) {
+    assert.ok(query.includes(`{ pokemonspecy: { pokemonegggroups: { egggroup: { id: { _eq: ${id} } } } } }`));
+  }
+  assert.equal(query.split("_and:").length, 2);
+});
+
+test("whenBuildWithEggGroupAndColor_thenKeepsBoth", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withEggGroup(1).withColor(8);
+
+  // When
+  const query = builder.build();
+
+  // Then
+  assert.ok(query.includes("pokemonspecy: { pokemoncolor: { id: { _eq: 8 } } }"));
+  assert.ok(query.includes("{ pokemonspecy: { pokemonegggroups: { egggroup: { id: { _eq: 1 } } } } }"));
+});
+
 test("whenBuildWithGenerationNine_thenFiltersOnFormsWithoutGenerationRows", () => {
   // Given
   const builder = new PokemonQueryBuilder().withGeneration(9);

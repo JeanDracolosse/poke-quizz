@@ -22,6 +22,16 @@ test("whenRenderWithoutCriteria_thenDisablesSearch", () => {
   assert.match(html, /Choisissez au moins un critère/);
 });
 
+test("whenRender_thenShowsMultiselects", () => {
+  // Given
+
+  // When
+  const html = render();
+
+  // Then
+  assert.equal(html.match(/mantine-MultiSelect-root/g).length, 4);
+});
+
 test("whenRenderWithoutResults_thenHidesCountAndList", () => {
   // Given
 

@@ -109,23 +109,7 @@ function findEntryName({ pokemon, form, typeId }: Entry, languageId: number, typ
 
 class PokemonQueryBuilder {
     where: {
-        pokemonabilities?: {
-            ability?: {
-                id: {
-                    _eq: number;
-                };
-            };
-        };
-        _or?: object[];
-        pokemonmoves?: {
-            move?: {
-                id:
-                {
-                    _eq: number;
-
-                };
-            };
-        };
+        _and?: object[];
         pokemonspecy?: any;
         pokemonforms?: {
             pokemonformgenerations?: {
@@ -141,7 +125,7 @@ class PokemonQueryBuilder {
     fields: string;
 
     generation?: number;
-    type?: number;
+    types: number[] = [];
     evolves?: boolean;
     evolutionStage?: number;
 
@@ -197,39 +181,30 @@ class PokemonQueryBuilder {
         return this;
     }
 
-    withType(typeId: number) {
-        this.where._or = [
-            { pokemontypes: { type: { id: { _eq: typeId } } } },
-            { id: { _in: TYPED_FORM_POKEMON_IDS } },
-        ];
-
-        this.type = typeId
+    /** Adds a condition that can be repeated with other values: the Pokémon must match all of them. */
+    addCondition(condition: object) {
+        this.where._and = [...(this.where._and ?? []), condition];
 
         return this;
+    }
+
+    withType(typeId: number) {
+        this.types.push(typeId)
+
+        return this.addCondition({
+            _or: [
+                { pokemontypes: { type: { id: { _eq: typeId } } } },
+                { id: { _in: TYPED_FORM_POKEMON_IDS } },
+            ],
+        });
     }
 
     withAbility(abilityId: number) {
-        this.where.pokemonabilities = {
-            ability: {
-                id: {
-                    _eq: abilityId,
-                },
-            },
-        };
-
-        return this;
+        return this.addCondition({ pokemonabilities: { ability: { id: { _eq: abilityId } } } });
     }
 
     withMove(moveId: number) {
-        this.where.pokemonmoves = {
-            move: {
-                id: {
-                    _eq: moveId,
-                },
-            },
-        };
-
-        return this;
+        return this.addCondition({ pokemonmoves: { move: { id: { _eq: moveId } } } });
     }
 
     withShape(shapeId: number) {
@@ -245,17 +220,7 @@ class PokemonQueryBuilder {
     }
 
     withEggGroup(groupId: number) {
-        this.ensureSpecy();
-
-        this.where.pokemonspecy.pokemonegggroups = {
-            egggroup: {
-                id: {
-                    _eq: groupId,
-                },
-            },
-        };
-
-        return this;
+        return this.addCondition({ pokemonspecy: { pokemonegggroups: { egggroup: { id: { _eq: groupId } } } } });
     }
 
     withHabitat(habitatId: number) {
@@ -378,7 +343,7 @@ class PokemonQueryBuilder {
 
     /** Applies the criteria that PokeAPI doesn't filter on, or only partly. */
     matches({ pokemon, form, typeId }: Entry): boolean {
-        return (this.type === undefined || typeId === undefined || typeId === this.type)
+        return (typeId === undefined || this.types.every(type => type === typeId))
             && (this.generation === undefined || findGeneration(form) === this.generation)
             && (this.evolves === undefined || isEvolving(pokemon) === this.evolves)
             && (this.evolutionStage === undefined || findEvolutionStage(pokemon) === this.evolutionStage)
