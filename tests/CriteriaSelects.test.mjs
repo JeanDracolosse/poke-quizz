@@ -21,3 +21,13 @@ test("whenRenderWithoutCriteria_thenDisablesSearch", () => {
   assert.match(searchButton, /disabled/);
   assert.match(html, /Choisissez au moins un critère/);
 });
+
+test("whenRenderWithoutResults_thenHidesList", () => {
+  // Given
+
+  // When
+  const html = render();
+
+  // Then
+  assert.doesNotMatch(html, /mantine-Spoiler-root|Dévoiler la liste/);
+});

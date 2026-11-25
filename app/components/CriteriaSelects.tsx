@@ -296,7 +296,7 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                     align="center"
                     direction="column"
                     gap="xl">
-                    <Spoiler
+                    {pokemonList.length > 0 && <Spoiler
                         maxHeight={0}
                         showLabel="Dévoiler la liste"
                         hideLabel="Cacher la liste"
@@ -317,7 +317,7 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                                 </Table>
                             </Table.ScrollContainer>
                         </div>
-                    </Spoiler >
+                    </Spoiler>}
                 </Flex>
             </Grid.Col>
         </Grid >
