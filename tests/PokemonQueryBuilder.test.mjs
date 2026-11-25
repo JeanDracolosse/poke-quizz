@@ -34,3 +34,49 @@ test("whenFormatReponse_thenReturnsNamesInRequestedLanguage", () => {
   // Then
   assert.deepEqual(names, ["Espèce 1", "Forme 2"]);
 });
+
+test("whenBuildWithGenerationNine_thenFiltersOnNullGeneration", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withGeneration(9);
+
+  // When
+  const query = builder.build();
+
+  // Then
+  assert.match(query, /generation_id: \{ _is_null: true \}/);
+});
+
+test("whenBuildWithOtherGeneration_thenFiltersOnItsId", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withGeneration(8);
+
+  // When
+  const query = builder.build();
+
+  // Then
+  assert.match(query, /generation_id: \{ _eq: 8 \}/);
+});
+
+test("whenFormatReponseWithGenerationNine_thenKeepsOnlyPokemonIntroducedInIt", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withGeneration(9);
+  const response = aResponse(aPokemon({ id: 1, generations: [1, 8, null] }), aPokemon({ id: 906, generations: [null] }));
+
+  // When
+  const names = builder.formatReponse(response, FRENCH);
+
+  // Then
+  assert.deepEqual(names, ["Espèce 906"]);
+});
+
+test("whenFormatReponseWithOlderGeneration_thenKeepsPokemonAlsoInGenerationNine", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withGeneration(1);
+  const response = aResponse(aPokemon({ id: 1, generations: [1, 8, null] }));
+
+  // When
+  const names = builder.formatReponse(response, FRENCH);
+
+  // Then
+  assert.deepEqual(names, ["Espèce 1"]);
+});

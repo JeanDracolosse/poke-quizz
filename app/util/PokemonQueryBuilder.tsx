@@ -1,3 +1,6 @@
+// PokeAPI stores this generation as a null generation_id.
+const NULL_GENERATION = 9;
+
 class PokemonQueryBuilder {
     where: {
         pokemonabilities?: {
@@ -28,6 +31,8 @@ class PokemonQueryBuilder {
             pokemonformgenerations?: {
                 generation_id?: {
                     _eq: number;
+                } | {
+                    _is_null: boolean;
                 };
             };
             is_battle_only: {
@@ -79,9 +84,9 @@ class PokemonQueryBuilder {
 
     withGeneration(generationId: number) {
         this.where.pokemonforms.pokemonformgenerations = {
-            generation_id: {
-                _eq: generationId,
-            },
+            generation_id: generationId === NULL_GENERATION
+                ? { _is_null: true }
+                : { _eq: generationId },
         };
 
         this.generation = generationId
@@ -273,7 +278,7 @@ class PokemonQueryBuilder {
             const generationPokemonIdList = pokemonList.filter(
                 (pokemon: { pokemonforms: { pokemonformgenerations: any[]; }[]; }) =>
                     Math.min(
-                        ...pokemon.pokemonforms[0].pokemonformgenerations.map((generation: { generation_id: any; }) => generation.generation_id)
+                        ...pokemon.pokemonforms[0].pokemonformgenerations.map((generation: { generation_id: number | null; }) => generation.generation_id ?? NULL_GENERATION)
                     ) === this.generation
             ).map((pokemon: { id: any; }) => pokemon.id)
             resultPokemonList = resultPokemonList.filter((pokemon: { id: any; }) => generationPokemonIdList.includes(pokemon.id))
