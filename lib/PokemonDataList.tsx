@@ -2,6 +2,8 @@ import fs from "fs";
 import path from "path";
 import Papa from "papaparse";
 
+// Stellar, unknown and shadow.
+const TYPE_IDS_WITHOUT_POKEMON = ["19", "10001", "10002"];
 
 export function getAbilities(language_id: number) {
   const file = fs.readFileSync(path.join(process.cwd(), "data", "ability_names.csv"), "utf8");
@@ -99,6 +101,7 @@ export function getTypes(language_id: number) {
 
   return parsed.data
     .filter(row => row.local_language_id === language_id.toString())
+    .filter(row => !TYPE_IDS_WITHOUT_POKEMON.includes(row.type_id))
     .map(row => ({
       id: row.type_id,
       name: row.name
