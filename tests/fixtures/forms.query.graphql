@@ -1,0 +1,30 @@
+
+      query {
+        pokemon(
+          where: { _or: [{ pokemonspecy: { id: { _in: [906, 907, 921, 1000, 1010, 1025, 1, 129, 810, 898, 905, 19, 37, 58, 128, 194, 201, 6, 585, 493, 741, 999, 1007] } } }, { id: { _in: [25] } }] }
+          order_by: { id: asc }
+          limit: 50
+        ) {
+          
+        id
+        name
+        pokemonforms {
+          id
+          form_name
+          is_default
+          is_battle_only
+          is_mega
+          version_group_id
+          pokemonformgenerations { generation_id }
+          pokemonformnames(where: { language_id: { _in: [5, 9] } }) { language_id name pokemon_name }
+        }
+        pokemonspecy {
+          id
+          generation_id
+          evolutionchain { pokemonspecies { id evolves_from_species_id } }
+          pokemonspeciesnames(where: { language_id: { _in: [5, 9] } }) { language_id name }
+        }
+
+        }
+      }
+    

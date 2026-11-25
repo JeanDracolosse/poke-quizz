@@ -1,0 +1,122 @@
+query {
+  noRowsBase: pokemon(where: { id: { _lt: 10000 }, pokemonforms: { is_battle_only: { _eq: false }, _not: { pokemonformgenerations: {} } } }, order_by: { id: asc }, limit: 10) {
+        id
+        name
+        pokemonforms {
+          id
+          form_name
+          is_default
+          is_battle_only
+          is_mega
+          version_group_id
+          pokemonformgenerations { generation_id }
+          pokemonformnames(where: { language_id: { _in: [5, 9] } }) { language_id name pokemon_name }
+        }
+        pokemonspecy {
+          id
+          generation_id
+          evolutionchain { pokemonspecies { id evolves_from_species_id } }
+          pokemonspeciesnames(where: { language_id: { _in: [5, 9] } }) { language_id name }
+        }
+  }
+  noRowsAlternateOlder: pokemon(where: { id: { _gt: 10000 }, pokemonforms: { is_battle_only: { _eq: false }, _not: { pokemonformgenerations: {} }, version_group_id: { _nin: [25, 26, 27] } } }, order_by: { id: asc }, limit: 12) {
+        id
+        name
+        pokemonforms {
+          id
+          form_name
+          is_default
+          is_battle_only
+          is_mega
+          version_group_id
+          pokemonformgenerations { generation_id }
+          pokemonformnames(where: { language_id: { _in: [5, 9] } }) { language_id name pokemon_name }
+        }
+        pokemonspecy {
+          id
+          generation_id
+          evolutionchain { pokemonspecies { id evolves_from_species_id } }
+          pokemonspeciesnames(where: { language_id: { _in: [5, 9] } }) { language_id name }
+        }
+  }
+  noRowsAlternateGen9: pokemon(where: { id: { _gt: 10000 }, pokemonforms: { is_battle_only: { _eq: false }, _not: { pokemonformgenerations: {} }, version_group_id: { _in: [25, 26, 27] } } }, order_by: { id: asc }, limit: 8) {
+        id
+        name
+        pokemonforms {
+          id
+          form_name
+          is_default
+          is_battle_only
+          is_mega
+          version_group_id
+          pokemonformgenerations { generation_id }
+          pokemonformnames(where: { language_id: { _in: [5, 9] } }) { language_id name pokemon_name }
+        }
+        pokemonspecy {
+          id
+          generation_id
+          evolutionchain { pokemonspecies { id evolves_from_species_id } }
+          pokemonspeciesnames(where: { language_id: { _in: [5, 9] } }) { language_id name }
+        }
+  }
+  rowsGen9: pokemon(where: { pokemonforms: { version_group_id: { _in: [25, 26, 27] }, pokemonformgenerations: {} } }, order_by: { id: asc }, limit: 6) {
+        id
+        name
+        pokemonforms {
+          id
+          form_name
+          is_default
+          is_battle_only
+          is_mega
+          version_group_id
+          pokemonformgenerations { generation_id }
+          pokemonformnames(where: { language_id: { _in: [5, 9] } }) { language_id name pokemon_name }
+        }
+        pokemonspecy {
+          id
+          generation_id
+          evolutionchain { pokemonspecies { id evolves_from_species_id } }
+          pokemonspeciesnames(where: { language_id: { _in: [5, 9] } }) { language_id name }
+        }
+  }
+  mixedBattleOnly: pokemon(where: { _and: [{ pokemonforms: { is_battle_only: { _eq: true } } }, { pokemonforms: { is_battle_only: { _eq: false } } }] }, order_by: { id: asc }, limit: 5) {
+        id
+        name
+        pokemonforms {
+          id
+          form_name
+          is_default
+          is_battle_only
+          is_mega
+          version_group_id
+          pokemonformgenerations { generation_id }
+          pokemonformnames(where: { language_id: { _in: [5, 9] } }) { language_id name pokemon_name }
+        }
+        pokemonspecy {
+          id
+          generation_id
+          evolutionchain { pokemonspecies { id evolves_from_species_id } }
+          pokemonspeciesnames(where: { language_id: { _in: [5, 9] } }) { language_id name }
+        }
+  }
+  megaOrGmaxNotBattleOnly: pokemon(where: { pokemonforms: { is_battle_only: { _eq: false }, _or: [{ is_mega: { _eq: true } }, { form_name: { _like: "%gmax%" } }] } }, order_by: { id: asc }, limit: 9) {
+        id
+        name
+        pokemonforms {
+          id
+          form_name
+          is_default
+          is_battle_only
+          is_mega
+          version_group_id
+          pokemonformgenerations { generation_id }
+          pokemonformnames(where: { language_id: { _in: [5, 9] } }) { language_id name pokemon_name }
+        }
+        pokemonspecy {
+          id
+          generation_id
+          evolutionchain { pokemonspecies { id evolves_from_species_id } }
+          pokemonspeciesnames(where: { language_id: { _in: [5, 9] } }) { language_id name }
+        }
+  }
+}
