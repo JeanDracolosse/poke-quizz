@@ -2,6 +2,7 @@ import {
     DUPLICATE_FORMS,
     DUPLICATES_OF_OLDER_FORMS,
     EXCLUDED_POKEMON_IDS,
+    NOT_EVOLVING_POKEMON_IDS,
     TYPED_FORM_POKEMON_IDS,
 } from "./formRules";
 
@@ -9,6 +10,7 @@ type PokemonForm = {
     id: number;
     is_default: boolean;
     is_battle_only: boolean;
+    is_mega: boolean;
     pokemonformtypes?: { type: { id: number; }; }[];
     pokemonformgenerations: { generation_id: number; }[];
     pokemonformnames: { language_id: number; pokemon_name: string; }[];
@@ -17,7 +19,11 @@ type PokemonForm = {
 type Pokemon = {
     id: number;
     pokemonforms: PokemonForm[];
-    pokemonspecy: { pokemonspeciesnames: { language_id: number; name: string; }[]; };
+    pokemonspecy: {
+        id: number;
+        evolutionchain: { pokemonspecies: { id: number; evolves_from_species_id: number | null; }[]; } | null;
+        pokemonspeciesnames: { language_id: number; name: string; }[];
+    };
 };
 
 type Entry = { id: number; form: PokemonForm; name: string; };
@@ -53,6 +59,14 @@ function compareForms(a: PokemonForm, b: PokemonForm): number {
     return Number(a.is_battle_only) - Number(b.is_battle_only)
         || Number(b.is_default) - Number(a.is_default)
         || a.id - b.id;
+}
+
+function isEvolving(pokemon: Pokemon): boolean {
+    if (NOT_EVOLVING_POKEMON_IDS.includes(pokemon.id) || pokemon.pokemonforms.every(form => form.is_mega)) {
+        return false;
+    }
+    const species = pokemon.pokemonspecy.evolutionchain?.pokemonspecies ?? [];
+    return species.some(({ evolves_from_species_id }) => evolves_from_species_id === pokemon.pokemonspecy.id);
 }
 
 function findEntryName(pokemon: Pokemon, form: PokemonForm, languageId: number, typeNames: Record<string, string>) {
@@ -112,6 +126,7 @@ class PokemonQueryBuilder {
           id
           is_default
           is_battle_only
+          is_mega
           pokemonformtypes {
             type {
               id
@@ -358,19 +373,9 @@ class PokemonQueryBuilder {
         }
 
         if (this.evolves !== undefined) {
-            const evolvesPokemonList = pokemonList.filter(
-                (pokemon: { pokemonspecy: { evolutionchain: { pokemonspecies: any[]; } | null; id: any; }; }) => {
-                    const pokemonspecies = pokemon.pokemonspecy.evolutionchain?.pokemonspecies ?? []
-                    if (this.evolves) {
-                        return pokemonspecies.some(
-                            pokemonSpecy =>
-                                pokemonSpecy.evolves_from_species_id === pokemon.pokemonspecy.id)
-                    } else {
-                        return pokemonspecies.every(
-                            pokemonSpecy =>
-                                pokemonSpecy.evolves_from_species_id !== pokemon.pokemonspecy.id)
-                    }
-                }).map((pokemon: { id: any; }) => pokemon.id)
+            const evolvesPokemonList = pokemonList
+                .filter((pokemon: Pokemon) => isEvolving(pokemon) === this.evolves)
+                .map((pokemon: Pokemon) => pokemon.id)
             resultPokemonList = resultPokemonList.filter((pokemon: { id: any; }) => evolvesPokemonList.includes(pokemon.id))
         }
 

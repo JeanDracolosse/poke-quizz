@@ -13,6 +13,7 @@ function aPokemon({ id = 1, speciesId = id, generations = [1], formNames = [], s
       id,
       is_default: true,
       is_battle_only: false,
+      is_mega: false,
       pokemonformgenerations: generations.map(generation_id => ({ generation_id })),
       pokemonformnames: formNames,
     }],
@@ -83,7 +84,7 @@ test("whenBuild_thenRequestsFieldsUsedToChooseForms", () => {
   const fields = builder.build().split("pokemonforms {")[1];
 
   // Then
-  assert.match(fields, /^\s+id\s+is_default\s+is_battle_only\s/);
+  assert.match(fields, /^\s+id\s+is_default\s+is_battle_only\s+is_mega\s/);
 });
 
 test("whenFormatReponseWithBattleOnlyFirstForm_thenUsesFirstNormalForm", () => {
@@ -102,7 +103,7 @@ test("whenFormatReponseWithBattleOnlyFirstForm_thenUsesGenerationOfFirstNormalFo
   // Given
   const builder = new PokemonQueryBuilder().withGeneration(6);
   const pokemon = aPokemon({ id: 716, generations: [6] });
-  pokemon.pokemonforms.unshift({ id: 1, is_default: false, is_battle_only: true, pokemonformgenerations: [{ generation_id: 7 }], pokemonformnames: [] });
+  pokemon.pokemonforms.unshift({ id: 1, is_default: false, is_battle_only: true, is_mega: false, pokemonformgenerations: [{ generation_id: 7 }], pokemonformnames: [] });
 
   // When
   const names = builder.formatReponse(aResponse(pokemon), FRENCH);

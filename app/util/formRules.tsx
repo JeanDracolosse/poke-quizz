@@ -81,6 +81,12 @@ export const DUPLICATES_OF_OLDER_FORMS = [
     10227, 10228, 10247,
 ];
 
+/**
+ * Forms that don't evolve although another form of their species does: Kanto Farfetch'd and Mr. Mime, Johto Qwilfish
+ * and Corsola, Hoenn Linoone, red- and blue-striped Basculin, Eternal Floette.
+ */
+export const NOT_EVOLVING_POKEMON_IDS = [83, 122, 211, 222, 264, 550, 10016, 10061];
+
 /** Let's Go Pikachu and Eevee, Eternamax Eternatus and roaming Gimmighoul. */
 export const EXCLUDED_POKEMON_IDS = [10158, 10159, 10190, 10263];
 

@@ -163,6 +163,58 @@ test("whenFormatReponseWithFormsInAnyOrder_thenUsesSameForm", () => {
   assert.deepEqual(eighth, ["Charmilly Lait Vanille Fraise en Sucre"]);
 });
 
+function withChain(pokemon, ...chain) {
+  return pokemon.map(p => ({ ...p, pokemonspecy: { ...p.pokemonspecy, evolutionchain: { pokemonspecies: chain } } }));
+}
+
+test("whenFormatReponseWithEvolve_thenTreatsMegasAsFinal", () => {
+  // Given
+  const floette = withChain(
+    byId(670, 10296),
+    { id: 669, evolves_from_species_id: null }, { id: 670, evolves_from_species_id: 669 }, { id: 671, evolves_from_species_id: 670 },
+  );
+
+  // When
+  const final = respond(new PokemonQueryBuilder().withEvolve(false), floette);
+  const evolving = respond(new PokemonQueryBuilder().withEvolve(true), floette);
+
+  // Then
+  assert.deepEqual(final, ["Méga-Floette"]);
+  assert.equal(evolving.length, 1);
+});
+
+test("whenFormatReponseWithEvolve_thenKeepsGigantamaxWithItsMainForm", () => {
+  // Given
+  const pikachu = withChain(byId(25, 10199), { id: 25, evolves_from_species_id: 172 }, { id: 26, evolves_from_species_id: 25 });
+
+  // When
+  const final = respond(new PokemonQueryBuilder().withEvolve(false), pikachu);
+
+  // Then
+  assert.deepEqual(final, []);
+});
+
+test("whenFormatReponseWithEvolve_thenUsesEvolutionOfEachRegionalForm", () => {
+  // Given
+  const chains = [[83, 10166, 865], [264, 10175, 862], [211, 10234, 904], [550, 10247, 902]];
+
+  for (const [speciesId, evolvingId, evolvedSpeciesId] of chains) {
+    const pokemon = withChain(
+      byId(speciesId, evolvingId),
+      { id: speciesId, evolves_from_species_id: null }, { id: evolvedSpeciesId, evolves_from_species_id: speciesId },
+    );
+    const nameOf = id => respond(new PokemonQueryBuilder(), byId(id))[0];
+
+    // When
+    const final = respond(new PokemonQueryBuilder().withEvolve(false), pokemon);
+    const evolving = respond(new PokemonQueryBuilder().withEvolve(true), pokemon);
+
+    // Then
+    assert.deepEqual(final, [nameOf(speciesId)]);
+    assert.deepEqual(evolving, [nameOf(evolvingId)]);
+  }
+});
+
 test("whenFormatReponseWithGenerationNine_thenKeepsOnlyFormsOfItsVersionGroups", () => {
   // Given
   const withoutRows = recorded.filter(pokemon => pokemon.pokemonforms.some(form => form.pokemonformgenerations.length === 0));
