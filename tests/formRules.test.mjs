@@ -1,21 +1,20 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { test } from "node:test";
 import PokemonQueryBuilder from "../app/util/PokemonQueryBuilder.tsx";
 import {
   DUPLICATE_FORMS,
   DUPLICATES_OF_OLDER_FORMS,
   EXCLUDED_POKEMON_IDS,
+  NOT_EVOLVING_POKEMON_IDS,
   TYPED_FORM_POKEMON_IDS,
 } from "../app/util/formRules.tsx";
+import { aResponse, FRENCH, readFixture } from "./helpers.mjs";
 
-const FRENCH = 5;
 const FIRE = 10;
 const NORMAL = 1;
 const TYPE_NAMES = { 1: "Normal", 10: "Feu", 11: "Eau" };
 
-const readPokemon = name => JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.response.json`, import.meta.url), "utf8")).data.pokemon;
-const recorded = [...readPokemon("bases"), ...readPokemon("alternates")];
+const recorded = [...readFixture("bases").pokemon, ...readFixture("alternates").pokemon];
 
 function battleKey(pokemon) {
   const stats = pokemon.pokemonstats.toSorted((a, b) => a.stat.id - b.stat.id).map(stat => stat.base_stat);
@@ -29,7 +28,7 @@ function respond(builder, pokemon) {
     ...p,
     pokemonspecy: { evolutionchain: null, pokemonspeciesnames: [{ language_id: FRENCH, name: `Espèce ${p.pokemonspecy.id}` }], ...p.pokemonspecy },
   }));
-  return builder.formatReponse({ data: { pokemon: complete } }, FRENCH, TYPE_NAMES);
+  return builder.formatReponse(aResponse(...complete), FRENCH, TYPE_NAMES);
 }
 
 const ofSpecies = id => recorded.filter(pokemon => pokemon.pokemonspecy.id === id);
@@ -43,8 +42,7 @@ test("whenComparingRecordedForms_thenDuplicatesAreThoseWithSameStatsAndTypes", (
   const expected = groups.map(([kept, ...duplicates]) => [kept.id, duplicates.map(({ id }) => id)]);
 
   // Then
-  const actual = Object.entries(DUPLICATE_FORMS).map(([id, duplicates]) => [Number(id), duplicates]);
-  assert.deepEqual(Object.fromEntries(actual), Object.fromEntries(expected));
+  assert.deepEqual(DUPLICATE_FORMS, Object.fromEntries(expected));
 });
 
 test("whenBuild_thenKeepsBattleOnlyForms", () => {
@@ -124,7 +122,8 @@ test("whenComparingRecordedGenerations_thenListsDuplicatesOfOlderForms", () => {
   // Given
   const generationOf = pokemon => {
     const form = pokemon.pokemonforms.find(({ is_default }) => is_default) ?? pokemon.pokemonforms[0];
-    return Math.min(9, ...form.pokemonformgenerations.map(({ generation_id }) => generation_id));
+    const withoutRows = form.version_group_id >= 25 ? 9 : 8;
+    return Math.min(...form.pokemonformgenerations.map(({ generation_id }) => generation_id), withoutRows);
   };
 
   // When
@@ -142,7 +141,7 @@ test("whenCheckingRecordedLearnsets_thenOnlyDuplicatesHaveNoMoves", () => {
   const duplicateIds = Object.values(DUPLICATE_FORMS).flat();
 
   // When
-  const { withoutMoves } = JSON.parse(fs.readFileSync(new URL("./fixtures/learnsets.response.json", import.meta.url), "utf8")).data;
+  const { withoutMoves } = readFixture("learnsets");
 
   // Then
   assert.equal(withoutMoves.length, 34);
@@ -151,7 +150,7 @@ test("whenCheckingRecordedLearnsets_thenOnlyDuplicatesHaveNoMoves", () => {
 
 test("whenFormatReponseWithFormsInAnyOrder_thenUsesSameForm", () => {
   // Given
-  const pokemon = [...byId(869, 716, 421)];
+  const pokemon = byId(869, 716, 421);
   const reversed = pokemon.map(p => ({ ...p, pokemonforms: p.pokemonforms.toReversed() }));
 
   // When
@@ -196,11 +195,21 @@ test("whenFormatReponseWithEvolve_thenKeepsGigantamaxWithItsMainForm", () => {
 
 test("whenFormatReponseWithEvolve_thenUsesEvolutionOfEachRegionalForm", () => {
   // Given
-  const chains = [[83, 10166, 865], [264, 10175, 862], [211, 10234, 904], [550, 10247, 902]];
+  const rules = [
+    { speciesId: 83, finalId: 83, evolvingId: 10166, evolvedSpeciesId: 865 },
+    { speciesId: 122, finalId: 122, evolvingId: 10168, evolvedSpeciesId: 866 },
+    { speciesId: 211, finalId: 211, evolvingId: 10234, evolvedSpeciesId: 904 },
+    { speciesId: 222, finalId: 222, evolvingId: 10173, evolvedSpeciesId: 864 },
+    { speciesId: 264, finalId: 264, evolvingId: 10175, evolvedSpeciesId: 862 },
+    { speciesId: 550, finalId: 550, evolvingId: 10247, evolvedSpeciesId: 902 },
+    { speciesId: 550, finalId: 10016, evolvingId: 10247, evolvedSpeciesId: 902 },
+    { speciesId: 670, finalId: 10061, evolvingId: 670, evolvedSpeciesId: 671 },
+  ];
+  assert.deepEqual(new Set(rules.map(({ finalId }) => finalId)), new Set(NOT_EVOLVING_POKEMON_IDS));
 
-  for (const [speciesId, evolvingId, evolvedSpeciesId] of chains) {
+  for (const { speciesId, finalId, evolvingId, evolvedSpeciesId } of rules) {
     const pokemon = withChain(
-      byId(speciesId, evolvingId),
+      byId(finalId, evolvingId),
       { id: speciesId, evolves_from_species_id: null }, { id: evolvedSpeciesId, evolves_from_species_id: speciesId },
     );
     const nameOf = id => respond(new PokemonQueryBuilder(), byId(id))[0];
@@ -210,7 +219,7 @@ test("whenFormatReponseWithEvolve_thenUsesEvolutionOfEachRegionalForm", () => {
     const evolving = respond(new PokemonQueryBuilder().withEvolve(true), pokemon);
 
     // Then
-    assert.deepEqual(final, [nameOf(speciesId)]);
+    assert.deepEqual(final, [nameOf(finalId)]);
     assert.deepEqual(evolving, [nameOf(evolvingId)]);
   }
 });

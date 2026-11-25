@@ -1,37 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { test } from "node:test";
 import PokemonQueryBuilder from "../app/util/PokemonQueryBuilder.tsx";
-
-const FRENCH = 5;
-const ENGLISH = 9;
-
-function aPokemon({ id = 1, speciesId = id, generations = [1], formNames = [], speciesNames = [{ language_id: FRENCH, name: `Espèce ${speciesId}` }], chain = [{ id: speciesId, evolves_from_species_id: null }] } = {}) {
-  return {
-    id,
-    pokemonforms: [{
-      id,
-      is_default: true,
-      is_battle_only: false,
-      is_mega: false,
-      pokemonformgenerations: generations.map(generation_id => ({ generation_id })),
-      pokemonformnames: formNames,
-    }],
-    pokemonspecy: {
-      id: speciesId,
-      evolutionchain: chain && { pokemonspecies: chain },
-      pokemonspeciesnames: speciesNames,
-    },
-  };
-}
-
-function readFixture(name) {
-  return JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.response.json`, import.meta.url), "utf8")).data;
-}
-
-function aResponse(...pokemon) {
-  return { data: { pokemon } };
-}
+import { aPokemon, aResponse, ENGLISH, FRENCH, readFixture } from "./helpers.mjs";
 
 test("whenFormatReponse_thenReturnsNamesInRequestedLanguage", () => {
   // Given
@@ -84,7 +54,7 @@ test("whenBuild_thenRequestsFieldsUsedToChooseForms", () => {
   const fields = builder.build().split("pokemonforms {")[1];
 
   // Then
-  assert.match(fields, /^\s+id\s+is_default\s+is_battle_only\s+is_mega\s/);
+  assert.match(fields, /^\s+id\s+is_default\s+is_battle_only\s+is_mega\s+version_group_id\s/);
 });
 
 test("whenBuild_thenRequestsFrenchAndEnglishNamesOnly", () => {

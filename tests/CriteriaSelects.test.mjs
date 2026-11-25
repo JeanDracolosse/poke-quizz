@@ -22,12 +22,26 @@ test("whenRenderWithoutCriteria_thenDisablesSearch", () => {
   assert.match(html, /Choisissez au moins un critère/);
 });
 
-test("whenRenderWithoutResults_thenHidesList", () => {
+test("whenRenderWithoutResults_thenHidesCountAndList", () => {
   // Given
 
   // When
   const html = render();
 
   // Then
-  assert.doesNotMatch(html, /mantine-Spoiler-root|Dévoiler la liste/);
+  assert.doesNotMatch(html, /mantine-Spoiler-root|Dévoiler la liste|Nombre total/);
+});
+
+test("whenRender_thenShowsAllCriteria", () => {
+  // Given
+  const expected = [
+    "Type", "Talent", "Attaque", "Stade d&#x27;évolution", "Stade final", "Génération", "Bébé", "Fabuleux", "Légendaire",
+    "Forme", "Groupe d&#x27;oeuf", "Habitat", "Couleur",
+  ];
+
+  // When
+  const labels = [...render().matchAll(/<label[^>]*>([^<]*)/g)].map(match => match[1]);
+
+  // Then
+  assert.deepEqual(labels, expected);
 });

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import PokemonQueryBuilder from "../app/util/PokemonQueryBuilder.tsx";
 import fetchPokemonNames from "../app/util/fetchPokemonNames.tsx";
+import { aPokemon, aResponse, FRENCH } from "./helpers.mjs";
 
 function mockFetch(t, response) {
   t.mock.method(globalThis, "fetch", async () => response);
@@ -9,12 +10,8 @@ function mockFetch(t, response) {
 
 test("whenFetchPokemonNames_thenReturnsNames", async t => {
   // Given
-  const pokemon = {
-    id: 1,
-    pokemonforms: [{ pokemonformgenerations: [], pokemonformnames: [] }],
-    pokemonspecy: { id: 1, evolutionchain: null, pokemonspeciesnames: [{ language_id: 5, name: "Bulbizarre" }] },
-  };
-  mockFetch(t, Response.json({ data: { pokemon: [pokemon] } }));
+  const pokemon = aPokemon({ speciesNames: [{ language_id: FRENCH, name: "Bulbizarre" }] });
+  mockFetch(t, Response.json(aResponse(pokemon)));
 
   // When
   const names = await fetchPokemonNames(new PokemonQueryBuilder());
