@@ -4,6 +4,10 @@ const FALLBACK_LANG_ID = 9;
 // PokeAPI has no generation rows for the forms of this generation.
 const GENERATION_WITHOUT_ROWS = 9;
 
+function findDisplayedForm<T extends { is_battle_only: boolean; }>(forms: T[]): T {
+    return forms.find(form => !form.is_battle_only) ?? forms[0];
+}
+
 class PokemonQueryBuilder {
     where: {
         pokemonabilities?: {
@@ -62,6 +66,7 @@ class PokemonQueryBuilder {
         this.fields = `
         id
         pokemonforms {
+          is_battle_only
           pokemonformgenerations {
             generation_id
           }
@@ -267,10 +272,10 @@ class PokemonQueryBuilder {
     formatReponse(data: any, languageId: number) {
         const pokemonList = data.data.pokemon
 
-        let resultPokemonList = pokemonList.map((pokemon: { id: any; pokemonforms: { pokemonformnames: any[]; }[]; pokemonspecy: { pokemonspeciesnames: any[]; }; }) => {
+        let resultPokemonList = pokemonList.map((pokemon: { id: any; pokemonforms: { is_battle_only: boolean; pokemonformnames: any[]; }[]; pokemonspecy: { pokemonspeciesnames: any[]; }; }) => {
             const id = pokemon.id
             const findName = (language: number) =>
-                pokemon.pokemonforms[0].pokemonformnames
+                findDisplayedForm(pokemon.pokemonforms).pokemonformnames
                     .find(pokemonform => pokemonform.language_id === language)
                     ?.pokemon_name
                 || pokemon.pokemonspecy.pokemonspeciesnames
@@ -282,10 +287,10 @@ class PokemonQueryBuilder {
 
         if (this.generation) {
             const generationPokemonIdList = pokemonList.filter(
-                (pokemon: { pokemonforms: { pokemonformgenerations: any[]; }[]; }) =>
+                (pokemon: { pokemonforms: { is_battle_only: boolean; pokemonformgenerations: any[]; }[]; }) =>
                     Math.min(
                         GENERATION_WITHOUT_ROWS,
-                        ...pokemon.pokemonforms[0].pokemonformgenerations.map((generation: { generation_id: any; }) => generation.generation_id)
+                        ...findDisplayedForm(pokemon.pokemonforms).pokemonformgenerations.map((generation: { generation_id: any; }) => generation.generation_id)
                     ) === this.generation
             ).map((pokemon: { id: any; }) => pokemon.id)
             resultPokemonList = resultPokemonList.filter((pokemon: { id: any; }) => generationPokemonIdList.includes(pokemon.id))

@@ -72,6 +72,42 @@ test("whenFormatReponseWithoutAnyFrenchName_thenUsesEnglishName", () => {
   assert.deepEqual(names, ["Species 3", "Form 4"]);
 });
 
+test("whenBuild_thenRequestsBattleOnlyFlagOfForms", () => {
+  // Given
+  const builder = new PokemonQueryBuilder();
+
+  // When
+  const fields = builder.build().split("pokemonforms {")[1];
+
+  // Then
+  assert.match(fields, /^\s+is_battle_only\s/);
+});
+
+test("whenFormatReponseWithBattleOnlyFirstForm_thenUsesFirstNormalForm", () => {
+  // Given
+  const builder = new PokemonQueryBuilder();
+  const recorded = readFixture("reserve").mixedBattleOnly.filter(pokemon => [421, 716].includes(pokemon.id));
+
+  // When
+  const names = builder.formatReponse(aResponse(...recorded), FRENCH);
+
+  // Then
+  assert.deepEqual(names, ["Ceriflor Couvert", "Xerneas Paisible"]);
+});
+
+test("whenFormatReponseWithBattleOnlyFirstForm_thenUsesGenerationOfFirstNormalForm", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withGeneration(6);
+  const pokemon = aPokemon({ id: 716, generations: [6] });
+  pokemon.pokemonforms.unshift({ is_battle_only: true, pokemonformgenerations: [{ generation_id: 7 }], pokemonformnames: [] });
+
+  // When
+  const names = builder.formatReponse(aResponse(pokemon), FRENCH);
+
+  // Then
+  assert.deepEqual(names, ["Espèce 716"]);
+});
+
 test("whenBuildWithGenerationNine_thenFiltersOnFormsWithoutGenerationRows", () => {
   // Given
   const builder = new PokemonQueryBuilder().withGeneration(9);
