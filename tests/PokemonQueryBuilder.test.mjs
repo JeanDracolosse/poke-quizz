@@ -116,7 +116,7 @@ test("whenBuildWithGenerationNine_thenFiltersOnFormsWithoutGenerationRows", () =
   const query = builder.build();
 
   // Then
-  assert.match(query, /pokemonforms: \{ is_battle_only: \{ _eq: false \}, _not: \{ pokemonformgenerations: \{ {2}\} \} \}/);
+  assert.match(query, /pokemonforms: \{ _not: \{ pokemonformgenerations: \{ {2}\} \} \}/);
 });
 
 test("whenBuildWithOtherGeneration_thenFiltersOnItsId", () => {

@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import PokemonQueryBuilder from "../app/util/PokemonQueryBuilder.tsx";
+import { DUPLICATE_FORMS, EXCLUDED_POKEMON_IDS, TYPED_FORM_POKEMON_IDS } from "../app/util/formRules.tsx";
+
+const FRENCH = 5;
+const FIRE = 10;
+const NORMAL = 1;
+const TYPE_NAMES = { 1: "Normal", 10: "Feu", 11: "Eau" };
+
+const readPokemon = name => JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.response.json`, import.meta.url), "utf8")).data.pokemon;
+const recorded = [...readPokemon("bases"), ...readPokemon("alternates")];
+
+function battleKey(pokemon) {
+  const stats = pokemon.pokemonstats.toSorted((a, b) => a.stat.id - b.stat.id).map(stat => stat.base_stat);
+  const types = pokemon.pokemontypes.map(({ type }) => type.id).sort((a, b) => a - b);
+  return `${pokemon.pokemonspecy.id}/${stats}/${types}`;
+}
+
+// The recorded species have no French name or chain: only form names matter here.
+function respond(builder, pokemon) {
+  const complete = pokemon.map(p => ({
+    ...p,
+    pokemonspecy: { evolutionchain: null, pokemonspeciesnames: [{ language_id: FRENCH, name: `Espèce ${p.pokemonspecy.id}` }], ...p.pokemonspecy },
+  }));
+  return builder.formatReponse({ data: { pokemon: complete } }, FRENCH, TYPE_NAMES);
+}
+
+const ofSpecies = id => recorded.filter(pokemon => pokemon.pokemonspecy.id === id);
+const byId = (...ids) => recorded.filter(pokemon => ids.includes(pokemon.id));
+
+test("whenComparingRecordedForms_thenDuplicatesAreThoseWithSameStatsAndTypes", () => {
+  // Given
+  const groups = [...Map.groupBy(recorded, battleKey).values()].filter(group => group.length > 1);
+
+  // When
+  const expected = groups.map(([kept, ...duplicates]) => [kept.id, duplicates.map(({ id }) => id)]);
+
+  // Then
+  const actual = Object.entries(DUPLICATE_FORMS).map(([id, duplicates]) => [Number(id), duplicates]);
+  assert.deepEqual(Object.fromEntries(actual), Object.fromEntries(expected));
+});
+
+test("whenBuild_thenKeepsBattleOnlyForms", () => {
+  // Given
+  const builder = new PokemonQueryBuilder();
+
+  // When
+  const query = builder.build();
+
+  // Then
+  assert.doesNotMatch(query, /is_battle_only: \{/);
+});
+
+test("whenFormatReponse_thenCountsFormsWithOwnStatsOrTypes", () => {
+  // Given
+
+  // When
+  const koraidon = respond(new PokemonQueryBuilder(), ofSpecies(1007));
+  const zygarde = respond(new PokemonQueryBuilder(), ofSpecies(718));
+  const charizard = respond(new PokemonQueryBuilder(), ofSpecies(6));
+
+  // Then
+  assert.deepEqual(koraidon, ["Koraidon Forme Finale"]);
+  assert.deepEqual(new Set(zygarde), new Set(["Zygarde Forme 50 %", "Zygarde Forme 10 %", "Zygarde Forme Parfaite", "Méga-Zygarde"]));
+  assert.equal(zygarde.length, 4);
+  assert.deepEqual(charizard, ["Espèce 6", "Méga-Dracaufeu X", "Méga-Dracaufeu Y"]);
+});
+
+test("whenFormatReponseWithOnlyDuplicates_thenCountsThemOnce", () => {
+  // Given
+  const onlyDuplicates = byId(10264, 10265);
+
+  // When
+  const names = respond(new PokemonQueryBuilder(), onlyDuplicates);
+
+  // Then
+  assert.deepEqual(names, ["Koraidon Forme Limitée"]);
+});
+
+test("whenFormatReponseWithDuplicateBeforeItsMainForm_thenKeepsMainForm", () => {
+  // Given
+  const reversed = byId(1007, 10264).reverse();
+
+  // When
+  const names = respond(new PokemonQueryBuilder(), reversed);
+
+  // Then
+  assert.deepEqual(names, ["Koraidon Forme Finale"]);
+});
+
+test("whenFormatReponseWithGeneration_thenIgnoresDuplicatesOfOlderForms", () => {
+  // Given
+  const gigantamaxAndCap = byId(10196, 10094);
+
+  // When
+  const ninth = respond(new PokemonQueryBuilder().withGeneration(9), gigantamaxAndCap);
+  const seventh = respond(new PokemonQueryBuilder().withGeneration(7), gigantamaxAndCap);
+
+  // Then
+  assert.deepEqual([...ninth, ...seventh], []);
+});
+
+test("whenFormatReponseWithGenerationNine_thenKeepsOnlyFormsOfItsVersionGroups", () => {
+  // Given
+  const withoutRows = recorded.filter(pokemon => pokemon.pokemonforms.some(form => form.pokemonformgenerations.length === 0));
+  const generationNineIds = new Set(withoutRows.filter(p => p.pokemonforms[0].version_group_id >= 25).map(p => p.id));
+
+  // When
+  const kept = withoutRows.filter(pokemon => respond(new PokemonQueryBuilder().withGeneration(9), [pokemon]).length > 0);
+
+  // Then
+  assert.ok(kept.length > 60);
+  assert.deepEqual(kept.filter(pokemon => !generationNineIds.has(pokemon.id)).map(({ name }) => name), []);
+});
+
+test("whenFormatReponse_thenExcludesFormsOutOfPlayersBattles", () => {
+  // Given
+  const excluded = byId(...EXCLUDED_POKEMON_IDS);
+
+  // When
+  const names = respond(new PokemonQueryBuilder(), excluded);
+
+  // Then
+  assert.equal(excluded.length, 4);
+  assert.deepEqual(names, []);
+});
+
+test("whenFormatReponse_thenCountsArceusAndSilvallyOncePerType", () => {
+  // Given
+
+  // When
+  const arceus = respond(new PokemonQueryBuilder(), ofSpecies(493));
+  const silvally = respond(new PokemonQueryBuilder(), ofSpecies(773));
+
+  // Then
+  assert.deepEqual([arceus.length, silvally.length], [18, 18]);
+  assert.ok(arceus.includes("Arceus Feu") && arceus.includes("Arceus Normal") && !arceus.includes("Arceus ???"));
+  assert.ok(silvally.includes("Espèce 773 Feu") && silvally.includes("Espèce 773 Normal"));
+});
+
+test("whenBuildWithType_thenAlsoRequestsPokemonWithTypedForms", () => {
+  // Given
+  const builder = new PokemonQueryBuilder().withType(FIRE);
+
+  // When
+  const query = builder.build();
+
+  // Then
+  assert.deepEqual(TYPED_FORM_POKEMON_IDS, [493, 773]);
+  assert.match(query, /_or: \[\{ pokemontypes: \{ type: \{ id: \{ _eq: 10 \} \} \} \}, \{ id: \{ _in: \[493, 773\] \} \}\]/);
+});
+
+test("whenFormatReponseWithType_thenKeepsOnlyMatchingTypedForms", () => {
+  // Given
+  const pokemon = [...ofSpecies(493), ...ofSpecies(773), ...byId(6)];
+
+  // When
+  const fire = respond(new PokemonQueryBuilder().withType(FIRE), pokemon);
+  const normal = respond(new PokemonQueryBuilder().withType(NORMAL), ofSpecies(493));
+
+  // Then
+  assert.deepEqual(new Set(fire), new Set(["Arceus Feu", "Espèce 773 Feu", "Espèce 6"]));
+  assert.deepEqual(normal, ["Arceus Normal"]);
+});
+
+test("whenFormatReponseWithGeneration_thenUsesGenerationOfEachTypedForm", () => {
+  // Given
+
+  // When
+  const fourth = respond(new PokemonQueryBuilder().withGeneration(4), ofSpecies(493));
+  const sixth = respond(new PokemonQueryBuilder().withGeneration(6), ofSpecies(493));
+
+  // Then
+  assert.equal(fourth.length, 17);
+  assert.deepEqual(sixth, ["Arceus Fée"]);
+});

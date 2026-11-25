@@ -1,11 +1,54 @@
+import { DUPLICATE_FORMS, EXCLUDED_POKEMON_IDS, TYPED_FORM_POKEMON_IDS } from "./formRules";
+
+type PokemonForm = {
+    is_battle_only: boolean;
+    pokemonformtypes?: { type: { id: number; }; }[];
+    pokemonformgenerations: { generation_id: number; }[];
+    pokemonformnames: { language_id: number; pokemon_name: string; }[];
+};
+
+type Pokemon = {
+    id: number;
+    pokemonforms: PokemonForm[];
+    pokemonspecy: { pokemonspeciesnames: { language_id: number; name: string; }[]; };
+};
+
+type Entry = { id: number; form: PokemonForm; name: string; };
+
 // English
 const FALLBACK_LANG_ID = 9;
 
 // PokeAPI has no generation rows for the forms of this generation.
 const GENERATION_WITHOUT_ROWS = 9;
 
-function findDisplayedForm<T extends { is_battle_only: boolean; }>(forms: T[]): T {
-    return forms.find(form => !form.is_battle_only) ?? forms[0];
+const NORMAL_TYPE_ID = 1;
+
+// "???", which players can't obtain.
+const UNKNOWN_TYPE_ID = 10001;
+
+const MAIN_FORM_IDS = new Map(
+    Object.entries(DUPLICATE_FORMS).flatMap(([mainId, duplicateIds]) => duplicateIds.map(id => [id, Number(mainId)] as const))
+);
+
+function findFormType(form: PokemonForm): number {
+    return form.pokemonformtypes?.[0]?.type.id ?? NORMAL_TYPE_ID;
+}
+
+function findCountedForms(pokemon: Pokemon): PokemonForm[] {
+    if (TYPED_FORM_POKEMON_IDS.includes(pokemon.id)) {
+        return pokemon.pokemonforms.filter(form => findFormType(form) !== UNKNOWN_TYPE_ID);
+    }
+    return [pokemon.pokemonforms.find(form => !form.is_battle_only) ?? pokemon.pokemonforms[0]];
+}
+
+function findEntryName(pokemon: Pokemon, form: PokemonForm, languageId: number, typeNames: Record<string, string>) {
+    const formName = form.pokemonformnames.find(name => name.language_id === languageId)?.pokemon_name;
+    if (formName) {
+        return formName;
+    }
+    const speciesName = pokemon.pokemonspecy.pokemonspeciesnames.find(name => name.language_id === languageId)?.name;
+    const typeName = TYPED_FORM_POKEMON_IDS.includes(pokemon.id) && typeNames[findFormType(form)];
+    return speciesName && typeName ? `${speciesName} ${typeName}` : speciesName;
 }
 
 class PokemonQueryBuilder {
@@ -17,13 +60,7 @@ class PokemonQueryBuilder {
                 };
             };
         };
-        pokemontypes?: {
-            type?: {
-                id: {
-                    _eq: number;
-                };
-            };
-        };
+        _or?: object[];
         pokemonmoves?: {
             move?: {
                 id:
@@ -34,7 +71,7 @@ class PokemonQueryBuilder {
             };
         };
         pokemonspecy?: any;
-        pokemonforms: {
+        pokemonforms?: {
             pokemonformgenerations?: {
                 generation_id?: {
                     _eq: number;
@@ -43,30 +80,27 @@ class PokemonQueryBuilder {
             _not?: {
                 pokemonformgenerations: Record<string, never>;
             };
-            is_battle_only: {
-                _eq: boolean;
-            };
         };
     };
     fields: string;
 
     generation?: number;
+    type?: number;
     evolves?: boolean;
     evolutionStage?: number;
 
     constructor() {
-        this.where = {
-            pokemonforms: {
-                is_battle_only: {
-                    _eq: false,
-                },
-            },
-        };
+        this.where = {};
 
         this.fields = `
         id
         pokemonforms {
           is_battle_only
+          pokemonformtypes {
+            type {
+              id
+            }
+          }
           pokemonformgenerations {
             generation_id
           }
@@ -92,15 +126,9 @@ class PokemonQueryBuilder {
     }
 
     withGeneration(generationId: number) {
-        if (generationId === GENERATION_WITHOUT_ROWS) {
-            this.where.pokemonforms._not = { pokemonformgenerations: {} };
-        } else {
-            this.where.pokemonforms.pokemonformgenerations = {
-                generation_id: {
-                    _eq: generationId,
-                },
-            };
-        }
+        this.where.pokemonforms = generationId === GENERATION_WITHOUT_ROWS
+            ? { _not: { pokemonformgenerations: {} } }
+            : { pokemonformgenerations: { generation_id: { _eq: generationId } } };
 
         this.generation = generationId
 
@@ -108,13 +136,12 @@ class PokemonQueryBuilder {
     }
 
     withType(typeId: number) {
-        this.where.pokemontypes = {
-            type: {
-                id: {
-                    _eq: typeId,
-                },
-            },
-        };
+        this.where._or = [
+            { pokemontypes: { type: { id: { _eq: typeId } } } },
+            { id: { _in: TYPED_FORM_POKEMON_IDS } },
+        ];
+
+        this.type = typeId
 
         return this;
     }
@@ -269,31 +296,49 @@ class PokemonQueryBuilder {
     `;
     }
 
-    formatReponse(data: any, languageId: number) {
+    /** Keeps each form with the same stats and types once, preferring the main one. */
+    removeDuplicates(entries: Entry[]): Entry[] {
+        const ids = new Set(entries.map(entry => entry.id))
+        const shownMainIds = new Set<number>()
+
+        return entries.filter(({ id }) => {
+            const mainId = MAIN_FORM_IDS.get(id)
+            if (mainId === undefined) {
+                return true
+            }
+            // A duplicate isn't new in its generation: its main form may be older.
+            if (this.generation || ids.has(mainId) || shownMainIds.has(mainId)) {
+                return false
+            }
+            shownMainIds.add(mainId)
+            return true
+        })
+    }
+
+    formatReponse(data: any, languageId: number, typeNames: Record<string, string> = {}) {
         const pokemonList = data.data.pokemon
 
-        let resultPokemonList = pokemonList.map((pokemon: { id: any; pokemonforms: { is_battle_only: boolean; pokemonformnames: any[]; }[]; pokemonspecy: { pokemonspeciesnames: any[]; }; }) => {
-            const id = pokemon.id
-            const findName = (language: number) =>
-                findDisplayedForm(pokemon.pokemonforms).pokemonformnames
-                    .find(pokemonform => pokemonform.language_id === language)
-                    ?.pokemon_name
-                || pokemon.pokemonspecy.pokemonspeciesnames
-                    .find(pokemonspecy => pokemonspecy.language_id === language)
-                    ?.name
+        let resultPokemonList: Entry[] = pokemonList
+            .filter((pokemon: Pokemon) => !EXCLUDED_POKEMON_IDS.includes(pokemon.id))
+            .flatMap((pokemon: Pokemon) => findCountedForms(pokemon).map(form => ({
+                id: pokemon.id,
+                form,
+                name: findEntryName(pokemon, form, languageId, typeNames)
+                    ?? findEntryName(pokemon, form, FALLBACK_LANG_ID, typeNames)
+                    ?? "",
+            })))
 
-            return { id, name: findName(languageId) ?? findName(FALLBACK_LANG_ID) }
-        })
+        if (this.type !== undefined) {
+            resultPokemonList = resultPokemonList.filter(({ id, form }) =>
+                !TYPED_FORM_POKEMON_IDS.includes(id) || findFormType(form) === this.type)
+        }
 
         if (this.generation) {
-            const generationPokemonIdList = pokemonList.filter(
-                (pokemon: { pokemonforms: { is_battle_only: boolean; pokemonformgenerations: any[]; }[]; }) =>
-                    Math.min(
-                        GENERATION_WITHOUT_ROWS,
-                        ...findDisplayedForm(pokemon.pokemonforms).pokemonformgenerations.map((generation: { generation_id: number; }) => generation.generation_id)
-                    ) === this.generation
-            ).map((pokemon: { id: any; }) => pokemon.id)
-            resultPokemonList = resultPokemonList.filter((pokemon: { id: any; }) => generationPokemonIdList.includes(pokemon.id))
+            resultPokemonList = resultPokemonList.filter(({ form }) =>
+                Math.min(
+                    GENERATION_WITHOUT_ROWS,
+                    ...form.pokemonformgenerations.map(generation => generation.generation_id)
+                ) === this.generation)
         }
 
         if (this.evolves !== undefined) {
@@ -338,9 +383,7 @@ class PokemonQueryBuilder {
             resultPokemonList = resultPokemonList.filter((pokemon: { id: any; }) => evolvesPokemonList.includes(pokemon.id))
         }
 
-
-
-        return resultPokemonList.map((pokemon: { name: any; }) => pokemon.name)
+        return this.removeDuplicates(resultPokemonList).map(({ name }) => name)
     }
 }
 

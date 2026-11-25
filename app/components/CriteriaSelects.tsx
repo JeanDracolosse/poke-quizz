@@ -90,7 +90,7 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
         let pokemonFullList: string[]
         setIsSearching(true)
         try {
-            pokemonFullList = await fetchPokemonNames(graphqlQueryBuilder)
+            pokemonFullList = await fetchPokemonNames(graphqlQueryBuilder, types)
         } catch (error) {
             console.error(error)
             setNumberOfPokemon(null)
