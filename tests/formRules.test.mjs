@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import PokemonQueryBuilder from "../app/util/PokemonQueryBuilder.tsx";
-import { DUPLICATE_FORMS, EXCLUDED_POKEMON_IDS, TYPED_FORM_POKEMON_IDS } from "../app/util/formRules.tsx";
+import {
+  DUPLICATE_FORMS,
+  DUPLICATES_OF_OLDER_FORMS,
+  EXCLUDED_POKEMON_IDS,
+  TYPED_FORM_POKEMON_IDS,
+} from "../app/util/formRules.tsx";
 
 const FRENCH = 5;
 const FIRE = 10;
@@ -100,6 +105,36 @@ test("whenFormatReponseWithGeneration_thenIgnoresDuplicatesOfOlderForms", () => 
 
   // Then
   assert.deepEqual([...ninth, ...seventh], []);
+});
+
+test("whenFormatReponseWithGeneration_thenKeepsDuplicatesOfFormsOfSameGeneration", () => {
+  // Given
+  const blueBasculin = byId(10016);
+  const lowKeyToxtricity = byId(10184);
+
+  // When
+  const fifth = respond(new PokemonQueryBuilder().withGeneration(5), blueBasculin);
+  const eighth = respond(new PokemonQueryBuilder().withGeneration(8), lowKeyToxtricity);
+
+  // Then
+  assert.deepEqual([...fifth, ...eighth], ["Bargantua Bleu", "Salarsen Forme Grave"]);
+});
+
+test("whenComparingRecordedGenerations_thenListsDuplicatesOfOlderForms", () => {
+  // Given
+  const generationOf = pokemon => {
+    const form = pokemon.pokemonforms.find(({ is_default }) => is_default) ?? pokemon.pokemonforms[0];
+    return Math.min(9, ...form.pokemonformgenerations.map(({ generation_id }) => generation_id));
+  };
+
+  // When
+  const expected = Object.entries(DUPLICATE_FORMS).flatMap(([mainId, duplicateIds]) => {
+    const [main] = byId(Number(mainId));
+    return byId(...duplicateIds).filter(pokemon => generationOf(pokemon) > generationOf(main)).map(({ id }) => id);
+  });
+
+  // Then
+  assert.deepEqual(new Set(DUPLICATES_OF_OLDER_FORMS), new Set(expected));
 });
 
 test("whenCheckingRecordedLearnsets_thenOnlyDuplicatesHaveNoMoves", () => {

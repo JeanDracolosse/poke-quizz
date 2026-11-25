@@ -1,4 +1,9 @@
-import { DUPLICATE_FORMS, EXCLUDED_POKEMON_IDS, TYPED_FORM_POKEMON_IDS } from "./formRules";
+import {
+    DUPLICATE_FORMS,
+    DUPLICATES_OF_OLDER_FORMS,
+    EXCLUDED_POKEMON_IDS,
+    TYPED_FORM_POKEMON_IDS,
+} from "./formRules";
 
 type PokemonForm = {
     is_battle_only: boolean;
@@ -306,8 +311,8 @@ class PokemonQueryBuilder {
             if (mainId === undefined) {
                 return true
             }
-            // A duplicate isn't new in its generation: its main form may be older.
-            if (this.generation || ids.has(mainId) || shownMainIds.has(mainId)) {
+            const isOlder = this.generation !== undefined && DUPLICATES_OF_OLDER_FORMS.includes(id)
+            if (isOlder || ids.has(mainId) || shownMainIds.has(mainId)) {
                 return false
             }
             shownMainIds.add(mainId)
