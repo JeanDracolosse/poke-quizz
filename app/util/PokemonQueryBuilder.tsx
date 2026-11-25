@@ -1,3 +1,4 @@
+import { FALLBACK_LANG_ID, LANG_ID } from "../Constants";
 import {
     DUPLICATE_FORMS,
     DUPLICATES_OF_OLDER_FORMS,
@@ -27,9 +28,6 @@ type Pokemon = {
 };
 
 type Entry = { id: number; form: PokemonForm; name: string; };
-
-// English
-const FALLBACK_LANG_ID = 9;
 
 // PokeAPI has no generation rows for the forms of this generation.
 const GENERATION_WITHOUT_ROWS = 9;
@@ -120,6 +118,8 @@ class PokemonQueryBuilder {
     constructor() {
         this.where = {};
 
+        const languages = `(where: { language_id: { _in: [${LANG_ID}, ${FALLBACK_LANG_ID}] } })`;
+
         this.fields = `
         id
         pokemonforms {
@@ -135,7 +135,7 @@ class PokemonQueryBuilder {
           pokemonformgenerations {
             generation_id
           }
-          pokemonformnames {
+          pokemonformnames${languages} {
             language_id
             pokemon_name
           }
@@ -148,7 +148,7 @@ class PokemonQueryBuilder {
             evolves_from_species_id
           }
           }
-          pokemonspeciesnames {
+          pokemonspeciesnames${languages} {
             language_id
             name
           }

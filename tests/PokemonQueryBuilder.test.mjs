@@ -87,6 +87,18 @@ test("whenBuild_thenRequestsFieldsUsedToChooseForms", () => {
   assert.match(fields, /^\s+id\s+is_default\s+is_battle_only\s+is_mega\s/);
 });
 
+test("whenBuild_thenRequestsFrenchAndEnglishNamesOnly", () => {
+  // Given
+  const builder = new PokemonQueryBuilder();
+
+  // When
+  const query = builder.build();
+
+  // Then
+  assert.match(query, /pokemonformnames\(where: \{ language_id: \{ _in: \[5, 9\] \} \}\) \{/);
+  assert.match(query, /pokemonspeciesnames\(where: \{ language_id: \{ _in: \[5, 9\] \} \}\) \{/);
+});
+
 test("whenFormatReponseWithBattleOnlyFirstForm_thenUsesFirstNormalForm", () => {
   // Given
   const builder = new PokemonQueryBuilder();
