@@ -3,6 +3,7 @@
 import { useState } from "react";
 import PokemonQueryBuilder from "../util/PokemonQueryBuilder";
 import fetchPokemonNames from "../util/fetchPokemonNames";
+import { findEggGroupLabel } from "../util/appearance";
 import { type Criteria, type Criterion, drawCriteria, isLearnable, MAX_VALUES, NO_CRITERIA } from "../util/criteria";
 import {
     ColorIcon, renderColorOption, renderShapeOption, renderTypeOption, renderTypePill, ShapeIcon,
@@ -69,7 +70,7 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
         type: toSelectData(types),
         move: toSelectData(moves),
         shape: toSelectData(shapes),
-        eggGroup: toSelectData(eggGroups),
+        eggGroup: eggGroups.map(eggGroup => ({ value: eggGroup.id, label: findEggGroupLabel(eggGroup) })),
         habitat: toSelectData(habitats),
         color: toSelectData(colors),
         evolutionStage: EVOLUTION_STAGE_DATA,

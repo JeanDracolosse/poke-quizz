@@ -5,8 +5,8 @@ import { MantineProvider } from "@mantine/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { renderColorOption, renderShapeOption, renderTypeOption, renderTypePill } from "../app/components/CriteriaOptions.tsx";
-import { findShapeImage, POKEDEX_COLORS, TYPE_COLORS } from "../app/util/appearance.tsx";
-import { getColors, getShapes, getTypes } from "../lib/PokemonDataList.tsx";
+import { findEggGroupLabel, findShapeImage, POKEDEX_COLORS, TYPE_COLORS } from "../app/util/appearance.tsx";
+import { getColors, getEggGroups, getShapes, getTypes } from "../lib/PokemonDataList.tsx";
 import { FRENCH } from "./helpers.mjs";
 
 const ids = options => options.map(({ id }) => id).sort();
@@ -46,6 +46,22 @@ test("whenFindShapeImage_thenPngExistsForEachShape", () => {
     // Then
     assert.equal(file.subarray(1, 4).toString(), "PNG", name);
   }
+});
+
+test("whenFindEggGroupLabel_thenDescribesWaterGroupsOnly", () => {
+  // Given
+  const eggGroups = getEggGroups(FRENCH);
+
+  // When
+  const labels = eggGroups.map(findEggGroupLabel);
+
+  // Then
+  assert.deepEqual(labels.filter(label => label.startsWith("Aquatique")).sort(), [
+    "Aquatique 1 (amphibies)",
+    "Aquatique 2 (poissons, céphalopodes)",
+    "Aquatique 3 (invertébrés)",
+  ]);
+  assert.equal(labels.filter(label => label.includes("(")).length, 3);
 });
 
 test("whenRenderShapeOption_thenShowsIconAndName", () => {

@@ -34,6 +34,17 @@ export const POKEDEX_COLORS: Record<string, string> = {
     10: "#f5cf3a", // Yellow
 };
 
+/** Notes on the egg groups whose names don't say enough, by id. */
+const EGG_GROUP_NOTES: Record<string, string> = {
+    2: "amphibies",
+    9: "invertébrés",
+    12: "poissons, céphalopodes",
+};
+
+export function findEggGroupLabel({ id, name }: { id: string, name: string }): string {
+    return EGG_GROUP_NOTES[id] ? `${name} (${EGG_GROUP_NOTES[id]})` : name;
+}
+
 /** Path of the icon of a body shape, in the public folder. */
 export function findShapeImage(shapeId: string): string {
     return `/shapes/${shapeId}.png`;
