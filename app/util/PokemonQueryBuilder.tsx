@@ -290,7 +290,7 @@ class PokemonQueryBuilder {
                 (pokemon: { pokemonforms: { is_battle_only: boolean; pokemonformgenerations: any[]; }[]; }) =>
                     Math.min(
                         GENERATION_WITHOUT_ROWS,
-                        ...findDisplayedForm(pokemon.pokemonforms).pokemonformgenerations.map((generation: { generation_id: any; }) => generation.generation_id)
+                        ...findDisplayedForm(pokemon.pokemonforms).pokemonformgenerations.map((generation: { generation_id: number; }) => generation.generation_id)
                     ) === this.generation
             ).map((pokemon: { id: any; }) => pokemon.id)
             resultPokemonList = resultPokemonList.filter((pokemon: { id: any; }) => generationPokemonIdList.includes(pokemon.id))
