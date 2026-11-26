@@ -1,8 +1,8 @@
 "use client";
 
 import {
-    type Criteria, type Criterion, LABELS, MAX_LEVEL, MAX_VALUES, RANGE_CRITERIA, RANGE_LIMITS, type RangeCriterion,
-    type SelectData, STAT_NAMES, toBound, toRange,
+    type Criteria, type Criterion, LABELS, MAX_LEVEL, MAX_VALUES, RANGE_LIMITS, RANGE_NAMES, RANGE_UNITS,
+    type RangeCriterion, type SelectData, STAT_CRITERIA, toBound, toRange,
 } from "../util/criteria";
 import {
     ColorIcon, renderColorOption, renderDetailedOption, renderShapeOption, renderTypeOption, renderTypePill, ShapeIcon,
@@ -51,15 +51,19 @@ export default function CriteriaForm({ criteria, data, onChange, disabled }: Pro
         const [min = "", max = ""] = criteria[criterion]
         const limit = RANGE_LIMITS[criterion]
         const name = bound === 0 ? "min" : "max"
+        // Heights and weights have one decimal, like in the Pokédex.
+        const hasUnit = criterion in RANGE_UNITS
+        const lowest = hasUnit ? 0 : 1
         return {
             ...NUMBER_PROPS,
-            "aria-label": `${STAT_NAMES[criterion]} ${name}`,
+            ...(hasUnit && { allowDecimal: true, decimalScale: 1, decimalSeparator: "," }),
+            "aria-label": `${RANGE_NAMES[criterion]} ${name}`,
             placeholder: name,
             hideControls: true,
             // A number, not text: on blur, Mantine turns text into a number and calls onChange again.
             value: toBound(bound === 0 ? min : max) ?? "",
             // Each bound limits the other, so that min stays at most max.
-            min: bound === 0 ? 1 : Number(min) || 1,
+            min: bound === 0 ? lowest : Number(min) || lowest,
             max: bound === 0 ? Number(max) || limit : limit,
             disabled,
             onChange: (value: number | string) => {
@@ -67,6 +71,19 @@ export default function CriteriaForm({ criteria, data, onChange, disabled }: Pro
                 onChange({ ...criteria, [criterion]: bound === 0 ? toRange(text, max) : toRange(min, text) })
             },
         }
+    }
+
+    /** A min and a max input side by side, under the name of the criterion and its unit. */
+    function renderRange(criterion: RangeCriterion) {
+        const unit = RANGE_UNITS[criterion]
+        return (
+            <Input.Wrapper key={criterion} label={unit ? `${RANGE_NAMES[criterion]} (${unit})` : RANGE_NAMES[criterion]}>
+                <Group grow gap="xs">
+                    <NumberInput {...rangeProps(criterion, 0)} />
+                    <NumberInput {...rangeProps(criterion, 1)} />
+                </Group>
+            </Input.Wrapper>
+        )
     }
 
     return (
@@ -121,19 +138,14 @@ export default function CriteriaForm({ criteria, data, onChange, disabled }: Pro
                     {...selectProps("color")}
                     renderOption={renderColorOption}
                     leftSection={criteria.color[0] && <ColorIcon id={criteria.color[0]} />} />
+                {renderRange("height")}
+                {renderRange("weight")}
             </div>
 
             <div>
                 <Title order={3}>Statistiques</Title>
 
-                {RANGE_CRITERIA.map(criterion => (
-                    <Input.Wrapper key={criterion} label={STAT_NAMES[criterion]}>
-                        <Group grow gap="xs">
-                            <NumberInput {...rangeProps(criterion, 0)} />
-                            <NumberInput {...rangeProps(criterion, 1)} />
-                        </Group>
-                    </Input.Wrapper>
-                ))}
+                {STAT_CRITERIA.map(renderRange)}
             </div>
         </Stack>
     );

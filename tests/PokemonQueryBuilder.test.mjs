@@ -463,6 +463,21 @@ test("whenBuildWithStatBounds_thenAddsOneConditionPerStat", () => {
   ]);
 });
 
+test("whenBuildWithHeightAndWeight_thenFiltersInPokeApiUnits", () => {
+  // Given
+  // Meters and kilograms become decimeters and hectograms.
+  const builder = new PokemonQueryBuilder().withHeight(1.5, 2).withWeight(undefined, 10.5).withHeight();
+
+  // When
+  const conditions = builder.build().variables.where._and;
+
+  // Then
+  assert.deepEqual(conditions, [
+    { height: { _gte: 15, _lte: 20 } },
+    { weight: { _lte: 105 } },
+  ]);
+});
+
 test("whenBuildWithTotal_thenRequestsStatsWithoutFilter", () => {
   // Given
   const builder = new PokemonQueryBuilder().withTotal(500);

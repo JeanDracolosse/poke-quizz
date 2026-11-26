@@ -195,6 +195,20 @@ test("whenSummarizeRanges_thenFormatsBounds", () => {
   ]);
 });
 
+test("whenSummarizeHeightAndWeight_thenShowsUnitsWithFrenchDecimals", () => {
+  // Given
+  const criteria = { ...NO_CRITERIA, height: ["1.5", ""], weight: ["", "10"] };
+
+  // When
+  const summary = summarizeCriteria(criteria, {});
+
+  // Then
+  assert.deepEqual(summary, [
+    { criterion: "height", label: "Taille", value: "≥ 1,5 m" },
+    { criterion: "weight", label: "Poids", value: "≤ 10 kg" },
+  ]);
+});
+
 test("whenSummarizeEvolutionLevel_thenShowsNumber", () => {
   // Given
   const criteria = { ...NO_CRITERIA, evolutionLevel: ["36"] };

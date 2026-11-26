@@ -57,7 +57,7 @@ Other Pokémon with several forms use one form: not battle-only, then default, t
 
 Touch all of these: the CSV and its loader in `lib/PokemonDataList.tsx` (if options come from data), props in `app/page.tsx`, then `NO_CRITERIA`, `LABELS` (which orders the summary) and `MAX_VALUES` in `app/util/criteria.tsx`, `data` and `handleSearch` in `CriteriaSelects.tsx`, a `Select` (`selectProps`) or `MultiSelect` (`multiSelectProps`) in `CriteriaForm.tsx`, and a `withX` method on the builder (plus `matches` if PokeAPI can't filter on it).
 
-Every criterion holds a list of values, and a Pokémon must match all of them. Calls to `addCondition` add up, so a criterion can accept several values. Range criteria (`RANGE_CRITERIA`, named in `STAT_NAMES`: the 6 stats and the total) hold `[min, max]`, with `""` for no bound; they use a pair of `NumberInput` (`rangeProps`). `drawCriteria` fills the form at random without searching, skips the moves that `isLearnable` rejects, and draws ranges with random bounds within `RANGE_LIMITS` (often no result, on purpose: the draw is meant to be silly fun).
+Every criterion holds a list of values, and a Pokémon must match all of them. Calls to `addCondition` add up, so a criterion can accept several values. Range criteria (`RANGE_CRITERIA`, named in `RANGE_NAMES`: the 6 stats, the total, the height in m and the weight in kg, which PokeAPI counts in tenths and `withHeight`/`withWeight` convert) hold `[min, max]`, with `""` for no bound; they use a pair of `NumberInput` (`rangeProps`). `drawCriteria` fills the form at random without searching, skips the moves that `isLearnable` rejects, and draws ranges with random bounds within `RANGE_LIMITS` (often no result, on purpose: the draw is meant to be silly fun).
 
 ## Conventions
 

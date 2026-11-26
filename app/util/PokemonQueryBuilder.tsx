@@ -326,6 +326,27 @@ class PokemonQueryBuilder {
         });
     }
 
+    /** Keeps the Pokémon whose height in meters is within the bounds. PokeAPI counts in decimeters. */
+    withHeight(min?: number, max?: number) {
+        return this.addTenthsCondition("height", min, max);
+    }
+
+    /** Keeps the Pokémon whose weight in kilograms is within the bounds. PokeAPI counts in hectograms. */
+    withWeight(min?: number, max?: number) {
+        return this.addTenthsCondition("weight", min, max);
+    }
+
+    /** Filters a column counted in tenths of the unit of the bounds. Does nothing without bounds. */
+    addTenthsCondition(column: "height" | "weight", min?: number, max?: number) {
+        if (min === undefined && max === undefined) {
+            return this;
+        }
+        const toTenths = (value: number) => Math.round(value * 10);
+        return this.addCondition({
+            [column]: { ...(min !== undefined && { _gte: toTenths(min) }), ...(max !== undefined && { _lte: toTenths(max) }) },
+        });
+    }
+
     /**
      * Keeps the Pokémon whose total of base stats is within the bounds.
      * PokeAPI can't filter on a sum: `pokemonstats_aggregate` only accepts `count` (statfilters fixture).

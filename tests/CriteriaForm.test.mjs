@@ -16,7 +16,7 @@ test("whenRender_thenShowsAllCriteria", () => {
   const expected = [
     "Type", "Talent", "Attaque", "Stade d&#x27;évolution", "Stade final", "Méthode d&#x27;évolution",
     "Niveau d&#x27;évolution", "Bébé", "Fabuleux", "Légendaire",
-    "Génération", "Forme", "Groupe d&#x27;œuf", "Habitat", "Couleur",
+    "Génération", "Forme", "Groupe d&#x27;œuf", "Habitat", "Couleur", "Taille (m)", "Poids (kg)",
     "PV", "Attaque", "Défense", "Attaque Spéciale", "Défense Spéciale", "Vitesse", "Total",
   ];
 

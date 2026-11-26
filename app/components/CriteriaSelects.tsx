@@ -120,6 +120,10 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
             const [min, max] = criteria[criterion].map(toBound)
             if (criterion === "total") {
                 queryBuilder.withTotal(min, max)
+            } else if (criterion === "height") {
+                queryBuilder.withHeight(min, max)
+            } else if (criterion === "weight") {
+                queryBuilder.withWeight(min, max)
             } else {
                 queryBuilder.withStat(STAT_IDS[criterion], min, max)
             }

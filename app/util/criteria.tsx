@@ -22,6 +22,8 @@ export const NO_CRITERIA = {
     specialDefense: [],
     speed: [],
     total: [],
+    height: [],
+    weight: [],
 };
 
 export type Criterion = keyof typeof NO_CRITERIA;
@@ -29,7 +31,7 @@ export type Criterion = keyof typeof NO_CRITERIA;
 /** PokeAPI ids of the stats. */
 export const STAT_IDS = { hp: 1, attack: 2, defense: 3, specialAttack: 4, specialDefense: 5, speed: 6 } as const;
 
-/** Short names of the range criteria, used by their inputs. */
+/** Short names of the stat criteria, used by their inputs. */
 export const STAT_NAMES = {
     hp: "PV",
     attack: "Attaque",
@@ -40,13 +42,22 @@ export const STAT_NAMES = {
     total: "Total",
 } as const;
 
-export type RangeCriterion = keyof typeof STAT_NAMES;
+/** Short names of the range criteria: the stats, the height and the weight. */
+export const RANGE_NAMES = { ...STAT_NAMES, height: "Taille", weight: "Poids" } as const;
+
+export type RangeCriterion = keyof typeof RANGE_NAMES;
 
 /** Criteria holding [min, max], where an empty string is no bound. */
-export const RANGE_CRITERIA = Object.keys(STAT_NAMES) as RangeCriterion[];
+export const RANGE_CRITERIA = Object.keys(RANGE_NAMES) as RangeCriterion[];
+
+/** Stats and their total, shown together in the form. */
+export const STAT_CRITERIA = Object.keys(STAT_NAMES) as RangeCriterion[];
+
+/** Units of the range criteria that have one. Their bounds can have a decimal. */
+export const RANGE_UNITS: Partial<Record<RangeCriterion, string>> = { height: "m", weight: "kg" };
 
 function isRange(criterion: Criterion): criterion is RangeCriterion {
-    return criterion in STAT_NAMES;
+    return criterion in RANGE_NAMES;
 }
 
 /** Builds a value for each range criterion. */
@@ -76,9 +87,11 @@ export const LABELS: Record<Criterion, string> = {
     habitat: "Habitat",
     color: "Couleur",
     // "Statistique" tells them apart from the move criterion in the summary.
-    ...forRanges(criterion => `Statistique ${STAT_NAMES[criterion]}`),
+    ...forRanges(criterion => `Statistique ${RANGE_NAMES[criterion]}`),
     hp: "PV",
     total: "Total des statistiques",
+    height: RANGE_NAMES.height,
+    weight: RANGE_NAMES.weight,
 };
 
 /** How many values of a criterion a Pokémon can have at once. */
@@ -106,7 +119,7 @@ export const MAX_VALUES: Record<Criterion, number> = {
 export const MAX_LEVEL = 100;
 
 /** Highest bound of each range criterion. */
-export const RANGE_LIMITS: Record<RangeCriterion, number> = { ...forRanges(() => 255), total: 1200 };
+export const RANGE_LIMITS: Record<RangeCriterion, number> = { ...forRanges(() => 255), total: 1200, height: 100, weight: 1000 };
 
 const CRITERIA = Object.keys(NO_CRITERIA) as Criterion[];
 
@@ -150,12 +163,11 @@ export function toRange(min: string, max: string): string[] {
     return min === "" && max === "" ? [] : [min, max];
 }
 
-/** Describes a range, such as "50 à 100", "≥ 100" or "≤ 300". */
-function formatRange([min, max]: string[]): string {
-    if (min === "") {
-        return `≤ ${max}`;
-    }
-    return max === "" ? `≥ ${min}` : `${min} à ${max}`;
+/** Describes a range, such as "50 à 100", "≥ 1,5 m" or "≤ 300", with French decimals. */
+function formatRange([min, max]: string[], unit?: string): string {
+    const format = (bound: string) => Number(bound).toLocaleString("fr");
+    const text = min === "" ? `≤ ${format(max)}` : max === "" ? `≥ ${format(min)}` : `${format(min)} à ${format(max)}`;
+    return unit ? `${text} ${unit}` : text;
 }
 
 /** Describes each chosen criterion, such as { criterion: "type", label: "Type", value: "Feu, Vol" }. */
@@ -169,7 +181,7 @@ export function summarizeCriteria(
             criterion,
             label: LABELS[criterion],
             value: isRange(criterion)
-                ? formatRange(criteria[criterion])
+                ? formatRange(criteria[criterion], RANGE_UNITS[criterion])
                 : criteria[criterion]
                     .map(value => data[criterion]?.find(option => option.value === value)?.label ?? value)
                     .join(", "),
