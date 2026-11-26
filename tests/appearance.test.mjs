@@ -4,7 +4,9 @@ import { test } from "node:test";
 import { MantineProvider } from "@mantine/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { renderColorOption, renderShapeOption, renderTypeOption, renderTypePill } from "../app/components/CriteriaOptions.tsx";
+import {
+  CriterionChip, renderColorOption, renderDetailedOption, renderShapeOption, renderTypeOption, renderTypePill,
+} from "../app/components/CriteriaOptions.tsx";
 import { findEggGroupLabel, findShapeImage, POKEDEX_COLORS, TYPE_COLORS } from "../app/util/appearance.tsx";
 import { getColors, getEggGroups, getShapes, getTypes } from "../lib/PokemonDataList.tsx";
 import { FRENCH } from "./helpers.mjs";
@@ -86,6 +88,52 @@ test("whenRenderColorOption_thenShowsColorAndName", () => {
   // Then
   assert.match(html, /#d9383a/);
   assert.match(html, /Rouge/);
+});
+
+test("whenRenderDetailedOption_thenShowsNameDetailsAndDescription", () => {
+  // Given
+  const option = { value: "85", label: "Tonnerre", details: "Électrik · Spéciale · PP 15", description: "Une grosse décharge." };
+
+  // When
+  const html = render(renderDetailedOption({ option }));
+
+  // Then
+  assert.match(html, /Tonnerre.*Électrik · Spéciale · PP 15.*Une grosse décharge\./s);
+});
+
+test("whenRenderDetailedOptionWithoutDetails_thenShowsNameOnly", () => {
+  // Given
+  const option = { value: "1", label: "Puanteur" };
+
+  // When
+  const html = render(renderDetailedOption({ option }));
+
+  // Then
+  assert.match(html, /Puanteur/);
+  assert.doesNotMatch(html, /undefined/);
+});
+
+test("whenRenderCriterionChip_thenIsAButtonThatRemovesTheCriterion", () => {
+  // Given
+  const props = { label: "Génération", value: "7", onRemove: () => {} };
+
+  // When
+  const html = render(createElement(CriterionChip, props));
+
+  // Then
+  assert.match(html, /<button[^>]*aria-label="Retirer Génération : 7"/);
+  assert.match(html, /Génération.*7.*×/s);
+});
+
+test("whenRenderDisabledCriterionChip_thenDisablesTheButton", () => {
+  // Given
+  const props = { label: "Génération", value: "7", onRemove: () => {}, disabled: true };
+
+  // When
+  const html = render(createElement(CriterionChip, props));
+
+  // Then
+  assert.match(html, /<button[^>]*disabled/);
 });
 
 test("whenRenderTypes_thenUsesReadableTextColor", () => {

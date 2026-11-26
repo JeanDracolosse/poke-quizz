@@ -19,40 +19,72 @@ test("whenRenderWithoutCriteria_thenDisablesSearch", () => {
   // Then
   const searchButton = html.match(/<button[^>]*>(?:(?!<\/button>).)*parti/s)[0];
   assert.match(searchButton, /disabled/);
-  assert.match(html, /Choisissez au moins un critère/);
+  assert.doesNotMatch(html, /Choisissez au moins un critère/);
 });
 
-test("whenRender_thenShowsRandomButtonAndMultiselects", () => {
+test("whenRenderWithoutCriteria_thenDisablesClearButton", () => {
   // Given
 
   // When
   const html = render();
 
   // Then
+  const clearButton = html.match(/<button[^>]*>(?:(?!<\/button>).)*Tout effacer/s)[0];
+  assert.match(clearButton, /disabled/);
+});
+
+test("whenRender_thenShowsRandomCountAndButtons", () => {
+  // Given
+
+  // When
+  const html = render();
+
+  // Then
+  assert.match(html, /<label[^>]*>Nombre de critères</);
   assert.match(html, /Au hasard/);
-  assert.equal(html.match(/mantine-MultiSelect-root/g).length, 4);
+  assert.match(html, /<button[^>]*aria-pressed="false"[^>]*>(?:(?!<\/button>).)*Personnalisé/s);
 });
 
-test("whenRenderWithoutResults_thenHidesCountAndList", () => {
+test("whenRender_thenShowsActionsInOneBar", () => {
+  // Given
+  const buttons = ["Au hasard", "Personnalisé", "Tout effacer", "C&#x27;est parti !"];
+
+  // When
+  const html = render();
+
+  // Then
+  const bar = html.match(/data-actions="true"[^>]*>(.*)/s)[1];
+  const positions = buttons.map(button => bar.indexOf(button));
+  assert.ok(positions.every(position => position >= 0), positions.join());
+  assert.deepEqual(positions, positions.toSorted((a, b) => a - b));
+});
+
+test("whenRender_thenHidesCriteriaForm", () => {
   // Given
 
   // When
   const html = render();
 
   // Then
-  assert.doesNotMatch(html, /mantine-Spoiler-root|Dévoiler la liste|Nombre total/);
+  assert.doesNotMatch(html, /Talent|mantine-MultiSelect-root/);
 });
 
-test("whenRender_thenShowsAllCriteria", () => {
+test("whenRenderWithoutCriteria_thenShowsNoSummary", () => {
   // Given
-  const expected = [
-    "Nombre de critères aléatoires", "Type", "Talent", "Attaque", "Stade d&#x27;évolution", "Stade final", "Génération", "Bébé", "Fabuleux", "Légendaire",
-    "Forme", "Groupe d&#x27;oeuf", "Habitat", "Couleur",
-  ];
 
   // When
-  const labels = [...render().matchAll(/<label[^>]*>([^<]*)/g)].map(match => match[1]);
+  const html = render();
 
   // Then
-  assert.deepEqual(labels, expected);
+  assert.doesNotMatch(html, /data-summary/);
+});
+
+test("whenRenderWithoutResults_thenHidesQuiz", () => {
+  // Given
+
+  // When
+  const html = render();
+
+  // Then
+  assert.doesNotMatch(html, /Nom du Pokémon|Abandonner/);
 });
