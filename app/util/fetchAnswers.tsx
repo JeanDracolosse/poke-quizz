@@ -1,23 +1,23 @@
 import { GRAPHQL_URL, LANG_ID } from "../Constants";
 import type PokemonQueryBuilder from "./PokemonQueryBuilder";
+import type { Answer } from "./quiz";
 
 /**
  * Runs the search on PokeAPI.
  *
  * @param queryBuilder - Builder holding the selected criteria.
  * @param types - Types, to name the forms that PokeAPI doesn't name.
- * @returns The names of the matching Pokémon.
+ * @returns The matching Pokémon, as quiz answers.
  * @throws Error when the HTTP request or the GraphQL query fails.
  */
-export default async function fetchPokemonNames(
+export default async function fetchAnswers(
     queryBuilder: PokemonQueryBuilder,
     types: { id: string, name: string }[] = [],
-): Promise<string[]> {
+): Promise<Answer[]> {
     const response = await fetch(GRAPHQL_URL, {
         method: 'POST',
-        body: JSON.stringify({
-            query: queryBuilder.build(),
-        })
+        // No JSON content type: it would make the browser send a CORS preflight first.
+        body: JSON.stringify(queryBuilder.build()),
     })
 
     if (!response.ok) {

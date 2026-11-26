@@ -8,3 +8,5 @@
 | 4 | 2026-11-25T21:54:19.961Z | alternate forms (id over 10000) with stats and types | 200 | alternates.query.graphql, alternates.response.json |
 | 5 | 2026-11-25T21:54:43.017Z | base Pokemon of the alternate forms, with stats, types and form types | 200 | bases.query.graphql, bases.response.json |
 | 6 | 2026-11-25T22:09:04.546Z | alternate forms without moves or abilities | 200 | learnsets.query.graphql, learnsets.response.json |
+| 7 | 2026-11-26T17:38:57.234Z | evolution rows of evolved species, stat filter variable, empty _and | 200 | evolutions.query.graphql, evolutions.response.json |
+| 8 | 2026-11-26T18:10:57.025Z | batched: stat_id filter, aggregate count and sum predicates | 200 | statfilters.query.json, statfilters.response.json |

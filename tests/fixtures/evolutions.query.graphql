@@ -1,0 +1,9 @@
+# variables: {"where": {"_and": [{"pokemonstats": {"stat": {"id": {"_eq": 6}}, "base_stat": {"_gte": 150}}}]}}
+query Probe($where: pokemon_bool_exp!) {
+  evolutions: pokemonspecies(where: { id: { _in: [26,65,106,134,135,136,172,176,196,197,208,226,292,350,416,424,461,462,470,471,476,563,589,675,687,700,706,740,745,865,867,869,892,902,979,983,1000] } }, order_by: { id: asc }, limit: 60) {
+    id evolves_from_species_id
+    pokemonevolutions { evolution_trigger_id min_level evolution_item_id held_item_id min_happiness min_affection min_beauty known_move_id known_move_type_id location_id time_of_day gender_id relative_physical_stats party_species_id party_type_id trade_species_id needs_overworld_rain turn_upside_down }
+  }
+  fastest: pokemon(where: $where, order_by: { id: asc }, limit: 5) { id pokemonstats { base_stat stat { id } } }
+  everything: pokemon(where: { _and: [] }, limit: 1) { id }
+}

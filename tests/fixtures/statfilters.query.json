@@ -1,0 +1,5 @@
+[
+  {"query": "query StatId { pokemon(where: { pokemonstats: { stat_id: { _eq: 6 }, base_stat: { _gte: 150 } } }, order_by: { id: asc }, limit: 5) { id } }"},
+  {"query": "query CountPredicate { pokemon(where: { pokemonstats_aggregate: { count: { predicate: { _eq: 6 } } } }, order_by: { id: asc }, limit: 2) { id } }"},
+  {"query": "query SumPredicate { pokemon(where: { pokemonstats_aggregate: { sum: { arguments: base_stat, predicate: { _gte: 700 } } } }, order_by: { id: asc }, limit: 5) { id } }"}
+]

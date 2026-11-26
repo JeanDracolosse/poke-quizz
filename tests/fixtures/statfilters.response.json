@@ -1,0 +1,46 @@
+[
+  {
+    "data": {
+      "pokemon": [
+        {
+          "id": 101
+        },
+        {
+          "id": 291
+        },
+        {
+          "id": 386
+        },
+        {
+          "id": 795
+        },
+        {
+          "id": 894
+        }
+      ]
+    }
+  },
+  {
+    "data": {
+      "pokemon": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        }
+      ]
+    }
+  },
+  {
+    "errors": [
+      {
+        "message": "field 'sum' not found in type: 'pokemonstat_aggregate_bool_exp'",
+        "extensions": {
+          "path": "$.selectionSet.pokemon.args.where.pokemonstats_aggregate.sum",
+          "code": "validation-failed"
+        }
+      }
+    ]
+  }
+]

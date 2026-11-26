@@ -8,7 +8,7 @@ import {
   NOT_EVOLVING_POKEMON_IDS,
   TYPED_FORM_POKEMON_IDS,
 } from "../app/util/formRules.tsx";
-import { aResponse, FRENCH, readFixture } from "./helpers.mjs";
+import { aResponse, findNames, FRENCH, readFixture } from "./helpers.mjs";
 
 const FIRE = 10;
 const NORMAL = 1;
@@ -28,7 +28,7 @@ function respond(builder, pokemon) {
     ...p,
     pokemonspecy: { evolutionchain: null, pokemonspeciesnames: [{ language_id: FRENCH, name: `Espèce ${p.pokemonspecy.id}` }], ...p.pokemonspecy },
   }));
-  return builder.formatReponse(aResponse(...complete), FRENCH, TYPE_NAMES);
+  return findNames(builder, aResponse(...complete), FRENCH, TYPE_NAMES);
 }
 
 const ofSpecies = id => recorded.filter(pokemon => pokemon.pokemonspecy.id === id);
@@ -50,10 +50,10 @@ test("whenBuild_thenKeepsBattleOnlyForms", () => {
   const builder = new PokemonQueryBuilder();
 
   // When
-  const query = builder.build();
+  const { variables } = builder.build();
 
   // Then
-  assert.doesNotMatch(query, /is_battle_only: \{/);
+  assert.doesNotMatch(JSON.stringify(variables), /is_battle_only/);
 });
 
 test("whenFormatReponse_thenCountsFormsWithOwnStatsOrTypes", () => {
@@ -267,11 +267,11 @@ test("whenBuildWithType_thenAlsoRequestsPokemonWithTypedForms", () => {
   const builder = new PokemonQueryBuilder().withType(FIRE);
 
   // When
-  const query = builder.build();
+  const conditions = builder.build().variables.where._and;
 
   // Then
   assert.deepEqual(TYPED_FORM_POKEMON_IDS, [493, 773]);
-  assert.match(query, /_or: \[\{ pokemontypes: \{ type: \{ id: \{ _eq: 10 \} \} \} \}, \{ id: \{ _in: \[493, 773\] \} \}\]/);
+  assert.deepEqual(conditions, [{ _or: [{ pokemontypes: { type: { id: { _eq: FIRE } } } }, { id: { _in: [493, 773] } }] }]);
 });
 
 test("whenFormatReponseWithType_thenKeepsOnlyMatchingTypedForms", () => {

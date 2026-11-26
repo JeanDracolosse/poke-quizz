@@ -1,4 +1,5 @@
 import { FALLBACK_LANG_ID, LANG_ID } from "../Constants";
+import type { Answer } from "./quiz";
 import {
     DUPLICATE_FORMS,
     DUPLICATES_OF_OLDER_FORMS,
@@ -6,6 +7,9 @@ import {
     NOT_EVOLVING_POKEMON_IDS,
     TYPED_FORM_POKEMON_IDS,
 } from "./formRules";
+import {
+    classifyEvolution, type Evolution, EVOLUTION_FIELDS, EVOLUTION_METHOD_FILTERS, type EvolutionMethod,
+} from "./evolutionRules";
 
 type PokemonForm = {
     id: number;
@@ -18,15 +22,22 @@ type PokemonForm = {
     pokemonformnames: { language_id: number; pokemon_name: string; }[];
 };
 
+type ChainSpecies = { id: number; evolves_from_species_id: number | null; pokemonevolutions?: Evolution[]; };
+
+/** A Pokémon as requested. The chain and stats are there only when a criterion needs them. */
 type Pokemon = {
     id: number;
+    pokemonstats?: { base_stat: number; }[];
     pokemonforms: PokemonForm[];
     pokemonspecy: {
         id: number;
-        evolutionchain: { pokemonspecies: { id: number; evolves_from_species_id: number | null; }[]; } | null;
+        evolutionchain?: { pokemonspecies: ChainSpecies[]; } | null;
         pokemonspeciesnames: { language_id: number; name: string; }[];
     };
 };
+
+/** Inclusive bounds, each optional. */
+type Range = { min?: number; max?: number; };
 
 /** A counted form. Only the forms of Arceus and Silvally have a type id. */
 type Entry = { pokemon: Pokemon; form: PokemonForm; typeId?: number; };
@@ -38,6 +49,9 @@ const GENERATION_WITHOUT_ROWS = 9;
 const FIRST_VERSION_GROUP_WITHOUT_ROWS = 25;
 
 const NORMAL_TYPE_ID = 1;
+
+// Alphabetical, with accented letters among the plain ones (É with E).
+const NAME_ORDER = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
 
 // "???", which players can't obtain.
 const UNKNOWN_TYPE_ID = 10001;
@@ -74,11 +88,28 @@ function findChain(pokemon: Pokemon) {
     return pokemon.pokemonspecy.evolutionchain?.pokemonspecies ?? [];
 }
 
-function isEvolving(pokemon: Pokemon): boolean {
+/** Species the Pokémon evolves into. */
+function findNextSpecies(pokemon: Pokemon): ChainSpecies[] {
     if (NOT_EVOLVING_POKEMON_IDS.includes(pokemon.id) || pokemon.pokemonforms.every(form => form.is_mega)) {
-        return false;
+        return [];
     }
-    return findChain(pokemon).some(({ evolves_from_species_id }) => evolves_from_species_id === pokemon.pokemonspecy.id);
+    return findChain(pokemon).filter(({ evolves_from_species_id }) => evolves_from_species_id === pokemon.pokemonspecy.id);
+}
+
+function findNextEvolutions(pokemon: Pokemon): Evolution[] {
+    return findNextSpecies(pokemon).flatMap(species => species.pokemonevolutions ?? []);
+}
+
+function isEvolving(pokemon: Pokemon): boolean {
+    return findNextSpecies(pokemon).length > 0;
+}
+
+function isInRange(value: number, { min = -Infinity, max = Infinity }: Range): boolean {
+    return min <= value && value <= max;
+}
+
+function findTotal(pokemon: Pokemon): number {
+    return (pokemon.pokemonstats ?? []).reduce((total, { base_stat }) => total + base_stat, 0);
 }
 
 /** Position in the evolution chain, from 1, or undefined when the chain doesn't lead to the species. */
@@ -97,45 +128,49 @@ function findEvolutionStage(pokemon: Pokemon): number | undefined {
     }
 }
 
+function findSpeciesName(pokemon: Pokemon, languageId: number): string | undefined {
+    return pokemon.pokemonspecy.pokemonspeciesnames.find(name => name.language_id === languageId)?.name;
+}
+
 function findEntryName({ pokemon, form, typeId }: Entry, languageId: number, typeNames: Record<string, string>) {
     const formName = form.pokemonformnames.find(name => name.language_id === languageId)?.pokemon_name;
     if (formName) {
         return formName;
     }
-    const speciesName = pokemon.pokemonspecy.pokemonspeciesnames.find(name => name.language_id === languageId)?.name;
+    const speciesName = findSpeciesName(pokemon, languageId);
     const typeName = typeId !== undefined && typeNames[typeId];
     return speciesName && typeName ? `${speciesName} ${typeName}` : speciesName;
 }
 
-class PokemonQueryBuilder {
-    where: {
-        _and?: object[];
-        pokemonspecy?: any;
-        pokemonforms?: {
-            pokemonformgenerations?: {
-                generation_id?: {
-                    _eq: number;
-                };
-            };
-            _not?: {
-                pokemonformgenerations: Record<string, never>;
-            };
-        };
-    };
-    fields: string;
+const LANGUAGES = `(where: { language_id: { _in: [${LANG_ID}, ${FALLBACK_LANG_ID}] } })`;
 
-    generation?: number;
-    types: number[] = [];
-    evolves?: boolean;
-    evolutionStage?: number;
+// Only the total is filtered on the client, so the stat ids aren't needed.
+const STAT_FIELDS = `
+        pokemonstats {
+          base_stat
+        }`;
 
-    constructor() {
-        this.where = {};
+/**
+ * Fields of each Pokémon.
+ *
+ * @param chain - Whether to request the evolution chain.
+ * @param evolutions - Whether to request the evolution rows of the chain.
+ * @param stats - Whether to request the base stats.
+ */
+function buildFields({ chain = false, evolutions = false, stats = false }): string {
+    const evolutionFields = evolutions ? `
+              pokemonevolutions {${EVOLUTION_FIELDS}
+              }` : "";
+    const chainFields = chain || evolutions ? `
+          evolutionchain {
+            pokemonspecies {
+              id
+              evolves_from_species_id${evolutionFields}
+            }
+          }` : "";
 
-        const languages = `(where: { language_id: { _in: [${LANG_ID}, ${FALLBACK_LANG_ID}] } })`;
-
-        this.fields = `
-        id
+    return `
+        id${stats ? STAT_FIELDS : ""}
         pokemonforms {
           id
           is_default
@@ -150,42 +185,54 @@ class PokemonQueryBuilder {
           pokemonformgenerations {
             generation_id
           }
-          pokemonformnames${languages} {
+          pokemonformnames${LANGUAGES} {
             language_id
             pokemon_name
           }
         }
         pokemonspecy {
-          id
-          evolutionchain {
-          pokemonspecies {
-            id
-            evolves_from_species_id
-          }
-          }
-          pokemonspeciesnames${languages} {
+          id${chainFields}
+          pokemonspeciesnames${LANGUAGES} {
             language_id
             name
           }
-        }
-    `;
-    }
+        }`;
+}
+
+/** Hasura filter on the pokemon table. The Pokémon must match every condition. */
+type Where = { _and: object[]; };
+
+class PokemonQueryBuilder {
+    where: Where = { _and: [] };
+
+    generation?: number;
+    types: number[] = [];
+    evolves?: boolean;
+    evolutionStage?: number;
+    evolutionMethods: EvolutionMethod[] = [];
+    evolutionLevel?: number;
+    total?: Range;
 
     withGeneration(generationId: number) {
-        this.where.pokemonforms = generationId === GENERATION_WITHOUT_ROWS
-            ? { _not: { pokemonformgenerations: {} } }
-            : { pokemonformgenerations: { generation_id: { _eq: generationId } } };
-
         this.generation = generationId
+
+        return this.addCondition({
+            pokemonforms: generationId === GENERATION_WITHOUT_ROWS
+                ? { _not: { pokemonformgenerations: {} } }
+                : { pokemonformgenerations: { generation_id: { _eq: generationId } } },
+        });
+    }
+
+    /** Adds a condition that the Pokémon must match, along with all the others. */
+    addCondition(condition: object) {
+        this.where._and.push(condition);
 
         return this;
     }
 
-    /** Adds a condition that can be repeated with other values: the Pokémon must match all of them. */
-    addCondition(condition: object) {
-        this.where._and = [...(this.where._and ?? []), condition];
-
-        return this;
+    /** Adds a condition on the species of the Pokémon. */
+    addSpeciesCondition(condition: object) {
+        return this.addCondition({ pokemonspecy: condition });
     }
 
     withType(typeId: number) {
@@ -208,79 +255,36 @@ class PokemonQueryBuilder {
     }
 
     withShape(shapeId: number) {
-        this.ensureSpecy();
-
-        this.where.pokemonspecy.pokemonshape = {
-            id: {
-                _eq: shapeId,
-            },
-        };
-
-        return this;
+        return this.addSpeciesCondition({ pokemonshape: { id: { _eq: shapeId } } });
     }
 
     withEggGroup(groupId: number) {
-        return this.addCondition({ pokemonspecy: { pokemonegggroups: { egggroup: { id: { _eq: groupId } } } } });
+        return this.addSpeciesCondition({ pokemonegggroups: { egggroup: { id: { _eq: groupId } } } });
     }
 
     withHabitat(habitatId: number) {
-        this.ensureSpecy();
-
-        this.where.pokemonspecy.pokemonhabitat = {
-            id: {
-                _eq: habitatId,
-            },
-        };
-
-        return this;
+        return this.addSpeciesCondition({ pokemonhabitat: { id: { _eq: habitatId } } });
     }
 
     withColor(colorId: number) {
-        this.ensureSpecy();
-
-        this.where.pokemonspecy.pokemoncolor = {
-            id: {
-                _eq: colorId,
-            },
-        };
-
-        return this;
+        return this.addSpeciesCondition({ pokemoncolor: { id: { _eq: colorId } } });
     }
 
     withBaby(baby: boolean) {
-        this.ensureSpecy();
-
-        this.where.pokemonspecy.is_baby = {
-            _eq: baby,
-        };
-
-        return this;
+        return this.addSpeciesCondition({ is_baby: { _eq: baby } });
     }
 
     withLegendary(legendary: boolean) {
-        this.ensureSpecy();
-
-        this.where.pokemonspecy.is_legendary = {
-            _eq: legendary,
-        };
-
-        return this;
+        return this.addSpeciesCondition({ is_legendary: { _eq: legendary } });
     }
 
     withMythical(mythical: boolean) {
-        this.ensureSpecy();
-
-        this.where.pokemonspecy.is_mythical = {
-            _eq: mythical,
-        };
-
-        return this;
+        return this.addSpeciesCondition({ is_mythical: { _eq: mythical } });
     }
 
     withEvolve(evolve: boolean) {
         this.evolves = evolve
         return this;
-
     }
 
     withEvolutionStage(evolutionStage: number) {
@@ -288,39 +292,65 @@ class PokemonQueryBuilder {
         return this;
     }
 
-
-    ensureSpecy() {
-        if (!this.where.pokemonspecy) {
-            this.where.pokemonspecy = {};
-        }
+    /** Keeps the Pokémon that evolve next with this method. Several methods must all be met. */
+    withEvolutionMethod(method: EvolutionMethod) {
+        this.evolutionMethods.push(method)
+        const filter = EVOLUTION_METHOD_FILTERS[method]
+        return filter ? this.addChainCondition(filter) : this;
     }
 
-    buildWhere(obj: any): string {
-        if (typeof obj !== "object" || obj === null) {
-            return JSON.stringify(obj);
-        }
-
-        if (Array.isArray(obj)) {
-            return `[${obj.map((v) => this.buildWhere(v)).join(", ")}]`;
-        }
-
-        return `{ ${Object.entries(obj)
-            .map(([key, value]) => `${key}: ${this.buildWhere(value)}`)
-            .join(", ")} }`;
+    /** Keeps the Pokémon that evolve next at exactly this level. */
+    withEvolutionLevel(level: number) {
+        this.evolutionLevel = level
+        return this.addChainCondition({ min_level: { _eq: level } });
     }
 
-    build() {
-        const whereString = this.buildWhere(this.where);
+    /**
+     * Keeps the Pokémon whose chain has an evolution row matching the filter.
+     * It lets through every species of the chain: `matches` keeps the right ones.
+     */
+    addChainCondition(evolutionFilter: object) {
+        return this.addSpeciesCondition({ evolutionchain: { pokemonspecies: { pokemonevolutions: evolutionFilter } } });
+    }
 
-        return `
-      query {
-        pokemon(
-          where: ${whereString}
-        ) {
-          ${this.fields}
+    /** Keeps the Pokémon whose base stat is within the bounds. Does nothing without bounds. */
+    withStat(statId: number, min?: number, max?: number) {
+        if (min === undefined && max === undefined) {
+            return this;
         }
+        return this.addCondition({
+            pokemonstats: {
+                stat_id: { _eq: statId },
+                base_stat: { ...(min !== undefined && { _gte: min }), ...(max !== undefined && { _lte: max }) },
+            },
+        });
+    }
+
+    /**
+     * Keeps the Pokémon whose total of base stats is within the bounds.
+     * PokeAPI can't filter on a sum: `pokemonstats_aggregate` only accepts `count` (statfilters fixture).
+     */
+    withTotal(min?: number, max?: number) {
+        if (min !== undefined || max !== undefined) {
+            this.total = { min, max }
+        }
+        return this;
+    }
+
+    /** The GraphQL request body: the filter is sent as a variable. */
+    build(): { query: string; variables: { where: Where; }; } {
+        const fields = buildFields({
+            chain: this.evolves !== undefined || this.evolutionStage !== undefined,
+            evolutions: this.evolutionMethods.length > 0 || this.evolutionLevel !== undefined,
+            stats: this.total !== undefined,
+        });
+        return {
+            query: `query Answers($where: pokemon_bool_exp!) {
+      pokemon(where: $where, order_by: { id: asc }) {${fields}
       }
-    `;
+    }`,
+            variables: { where: this.where },
+        };
     }
 
     /** Keeps each form with the same stats and types once, preferring the main one. */
@@ -347,22 +377,42 @@ class PokemonQueryBuilder {
             && (this.generation === undefined || findGeneration(form) === this.generation)
             && (this.evolves === undefined || isEvolving(pokemon) === this.evolves)
             && (this.evolutionStage === undefined || findEvolutionStage(pokemon) === this.evolutionStage)
+            && this.matchesEvolutions(pokemon)
+            && (this.total === undefined || isInRange(findTotal(pokemon), this.total))
+    }
+
+    matchesEvolutions(pokemon: Pokemon): boolean {
+        if (this.evolutionMethods.length === 0 && this.evolutionLevel === undefined) {
+            return true
+        }
+        // With a level, each method must be met by an evolution at that level.
+        const evolutions = findNextEvolutions(pokemon)
+            .filter(({ min_level }) => this.evolutionLevel === undefined || min_level === this.evolutionLevel)
+        const methods = new Set(evolutions.map(classifyEvolution))
+        return evolutions.length > 0 && this.evolutionMethods.every(method => methods.has(method))
     }
 
     formatReponse(
         response: { data: { pokemon: Pokemon[]; }; },
         languageId: number,
         typeNames: Record<string, string> = {},
-    ): string[] {
+    ): Answer[] {
         const entries = response.data.pokemon
             .filter(pokemon => !EXCLUDED_POKEMON_IDS.includes(pokemon.id))
             .flatMap(findEntries)
             .filter(entry => this.matches(entry))
 
-        return this.removeDuplicates(entries).map(entry =>
-            findEntryName(entry, languageId, typeNames)
-            ?? findEntryName(entry, FALLBACK_LANG_ID, typeNames)
-            ?? "")
+        return this.removeDuplicates(entries)
+            .map(entry => ({
+                name: findEntryName(entry, languageId, typeNames)
+                    ?? findEntryName(entry, FALLBACK_LANG_ID, typeNames)
+                    ?? "",
+                speciesName: findSpeciesName(entry.pokemon, languageId)
+                    ?? findSpeciesName(entry.pokemon, FALLBACK_LANG_ID)
+                    ?? "",
+                speciesId: entry.pokemon.pokemonspecy.id,
+            }))
+            .toSorted((a, b) => NAME_ORDER.compare(a.name, b.name))
     }
 }
 
