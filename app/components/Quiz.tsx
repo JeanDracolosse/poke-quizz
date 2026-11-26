@@ -1,20 +1,20 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Box, Button, Flex, Stack, Text, TextInput, Title } from "@mantine/core";
-import { type Answer, findMatches, formatLetterHint } from "../util/quiz";
+import {
+    type Answer, countHintLetters, findLetterKeys, findMatches, formatLetterHint, type LetterLevel,
+} from "../util/quiz";
 
-/**
- * Hints shown in the cells of the answers not found yet.
- * Letters: 0 none, 1 the first letter, 2 enough letters to tell the missing answers apart.
- */
-type Hints = { numbers: boolean, letters: 0 | 1 | 2 };
+/** Hints shown in the cells of the answers not found yet. */
+type Hints = { numbers: boolean, letters: LetterLevel };
 
 type TableProps = { answers: Answer[], found: Set<number>, revealed: boolean, hints?: Hints };
 
 const NO_HINTS: Hints = { numbers: false, letters: 0 };
 
-const LETTER_BUTTON_LABELS = ["Indice : 1re lettre", "Indice : plus de lettres", "Indice : plus de lettres"];
+const LETTER_BUTTON_LABELS = ["Indice : longueur", "Indice : 1re lettre", "Indice : 1re lettre"];
+
 
 const CELL_STYLE = { border: "1px solid var(--mantine-color-gray-6)", display: "flex", alignItems: "center" };
 
@@ -23,16 +23,14 @@ const CELL_STYLE = { border: "1px solid var(--mantine-color-gray-6)", display: "
  * Memoized because it can have over 1000 cells.
  */
 export const AnswerTable = memo(function AnswerTable({ answers, found, revealed, hints = NO_HINTS }: TableProps) {
-    const missingNames = answers.filter((_, index) => !found.has(index)).map(({ name }) => name)
+    // The letters of each name, prepared once per list rather than on each found answer.
+    const letterKeys = useMemo(() => answers.map(({ name }) => findLetterKeys(name)), [answers])
+    const hintLetters = revealed ? [] : countHintLetters(letterKeys, found, hints.letters)
 
-    function renderHint(answer: Answer) {
+    function renderHint(answer: Answer, index: number) {
         const parts = [
             hints.numbers && `#${String(answer.speciesId).padStart(3, "0")}`,
-            hints.letters > 0 && formatLetterHint(
-                answer.name,
-                // Without other names, only the first letter shows.
-                hints.letters === 2 ? missingNames.filter(name => name !== answer.name) : [],
-            ),
+            hints.letters > 0 && formatLetterHint(answer.name, hintLetters[index]),
         ].filter(Boolean)
         return parts.length > 0 && (
             // Keeps the spaces of the letter hint.
@@ -52,7 +50,7 @@ export const AnswerTable = memo(function AnswerTable({ answers, found, revealed,
                     px="xs"
                     c={found.has(index) ? undefined : "red"}
                     style={CELL_STYLE}>
-                    {found.has(index) || revealed ? answer.name : renderHint(answer)}
+                    {found.has(index) || revealed ? answer.name : renderHint(answer, index)}
                 </Box>
             ))}
         </Box>

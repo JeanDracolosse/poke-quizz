@@ -62,7 +62,7 @@ Ranked, most useful first.
 
 - [ ] One descriptor per criterion (kind, label, short label, bounds, drawn or not, max values) instead of the parallel tables in `criteria.tsx` and `CriteriaSelects.tsx`. It would remove range special cases and most of the "Adding a criterion" checklist.
 - [ ] The quiz normalizes every answer name on each keystroke: build a map of normalized names once.
-- [ ] The second letter hint is quadratic: normalize the missing names once per render, not once per cell.
+- [x] The second letter hint was quadratic; it now compares each answer with its 2 nearest found ones only.
 - [ ] Méthode d'évolution "Autre" alone has no server filter and downloads every chain: add a broad one (another trigger, or a special column set).
 
 - [ ] Remove `app/util/PokemonDataList.tsx` and the unused `graphql` and `graphql-request` packages.

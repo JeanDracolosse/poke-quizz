@@ -51,7 +51,7 @@ Other Pokémon with several forms use one form: not battle-only, then default, t
 
 ### Quiz
 
-`formatReponse` returns `Answer`s sorted by name (French alphabetical order, accents ignored), which `app/components/Quiz.tsx` hides until the player types their names. `findMatches` in `app/util/quiz.tsx` decides what a typed name finds: a species name finds all its forms, a full form name only that one, ignoring accents, capitals, spaces and punctuation. Two hint buttons fill the empty cells: the Pokédex number (`speciesId`, so forms share it), and `formatLetterHint`, in two steps: the first letter, then the shortest start no other missing answer shares (never the last letter).
+`formatReponse` returns `Answer`s sorted by name (French alphabetical order, accents ignored), which `app/components/Quiz.tsx` hides until the player types their names. `findMatches` in `app/util/quiz.tsx` decides what a typed name finds: a species name finds all its forms, a full form name only that one, ignoring accents, capitals, spaces and punctuation. Two hint buttons fill the empty cells: the Pokédex number (`speciesId`, so forms share it), and `formatLetterHint`, in two steps: blanks only, then the first letter, or, when found answers surround it in the list, the letters it shares with the closer of the two (`countHintLetters`, never the last letter).
 
 ### Adding a criterion
 

@@ -4,7 +4,7 @@ import { MantineProvider } from "@mantine/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Quiz, { AnswerTable } from "../app/components/Quiz.tsx";
-import { findMatches, formatLetterHint, normalizeName } from "../app/util/quiz.tsx";
+import { countHintLetters, findLetterKeys, findMatches, formatLetterHint, normalizeName } from "../app/util/quiz.tsx";
 
 function anAnswer(name, speciesName = name, speciesId = 1) {
   return { name, speciesName, speciesId };
@@ -147,30 +147,50 @@ test("whenRenderRevealedAnswerTable_thenShowsMissedAnswersInRed", () => {
   assert.doesNotMatch(html, /color:var\(--mantine-color-red-[^>]*>Salamèche/);
 });
 
-for (const [name, others, expected] of [
-  ["Pikachu", ["Raichu"], "P _ _ _ _ _ _"],
-  ["Raichu", ["Rattata", "Pikachu"], "R a i _ _ _"],
-  ["Rattata", ["Raichu", "Ratentif"], "R a t t _ _ _"],
-  ["Mew", ["Mewtwo"], "M e _"],
-  ["Mewtwo", ["Mew"], "M e w t _ _"],
-  ["M. Mime", [], "M .   _ _ _ _"],
-  ["Méga-Dracaufeu X", ["Méga-Dracaufeu Y"], "M é g a - D r a c a u f e u   _"],
+for (const [name, shown, expected] of [
+  ["Pikachu", 0, "_ _ _ _ _ _ _"],
+  ["Pikachu", 1, "P _ _ _ _ _ _"],
+  ["Galegon", 4, "G a l e _ _ _"],
+  ["Mew", 3, "M e _"],
+  ["M. Mime", 1, "M .   _ _ _ _"],
+  ["Méga-Dracaufeu X", 14, "M é g a - D r a c a u f e u   _"],
 ]) {
-  test(`whenFormatLetterHint${normalizeName(name)}_thenShowsShortestDistinctStart`, () => {
+  test(`whenFormatLetterHint${normalizeName(name)}With${shown}_thenShowsThatManyLetters`, () => {
     // Given
 
     // When
-    const hint = formatLetterHint(name, others);
+    const hint = formatLetterHint(name, shown);
 
     // Then
     assert.equal(hint, expected);
   });
 }
 
+const keysOf = (...names) => names.map(findLetterKeys);
+
+for (const [name, names, found, level, expected] of [
+  ["NothingBelowLevel2", ["Galedouce", "Galegon", "Galekid"], [0, 2], 1, [0, 0, 0]],
+  ["FirstLetterWithoutBothNeighbors", ["Galedouce", "Galegon", "Galekid"], [2], 2, [1, 1, 0]],
+  ["LettersSharedWithCloserNeighbor", ["Amonistar", "Ampharos", "Ampibidou"], [0, 2], 2, [0, 3, 0]],
+  ["IgnoresAccentsAndPunctuation", ["Méga-Dracaufeu A", "méga dracaufeu x", "Méga-Dracaufeu Y"], [0, 2], 2, [0, 13, 0]],
+  ["AtLeastTheFirstLetter", ["Abo", "Pikachu", "Zarbi"], [0, 2], 2, [0, 1, 0]],
+]) {
+  test(`whenCountHintLetters_then${name}`, () => {
+    // Given
+    const keys = keysOf(...names);
+
+    // When
+    const counts = countHintLetters(keys, new Set(found), level);
+
+    // Then
+    assert.deepEqual(counts, expected);
+  });
+}
+
 test("whenRenderAnswerTableWithHints_thenShowsNumberAndLettersOfMissingAnswers", () => {
   // Given
   const answers = [anAnswer("Salamèche", "Salamèche", 4), anAnswer("Dracaufeu", "Dracaufeu", 6)];
-  const hints = { numbers: true, letters: 1 };
+  const hints = { numbers: true, letters: 2 };
 
   // When
   const html = render(createElement(AnswerTable, { answers, found: new Set([0]), revealed: false, hints }));
@@ -193,20 +213,50 @@ test("whenRenderAnswerTableWithoutHints_thenShowsNoHint", () => {
   assert.doesNotMatch(html, /#006|D _/);
 });
 
-for (const [level, expected] of [[1, ["R _ _ _ _ _", "R _ _ _ _ _ _"]], [2, ["R a i _ _ _", "R a t _ _ _ _"]]]) {
-  test(`whenRenderAnswerTableWithLetterLevel${level}_thenShows${level === 1 ? "FirstLetter" : "DistinctStart"}`, () => {
+const GALE = [anAnswer("Galedouce"), anAnswer("Galegon"), anAnswer("Galekid")];
+
+for (const [name, level, found, expected] of [
+  ["BlanksOnly", 1, [], "_ _ _ _ _ _ _"],
+  ["FirstLetterWhenNothingFound", 2, [], "G _ _ _ _ _ _"],
+  ["FirstLetterWithOneFoundNeighbor", 2, [2], "G _ _ _ _ _ _"],
+  ["LettersSharedWithFoundNeighbors", 2, [0, 2], "G a l e _ _ _"],
+]) {
+  test(`whenRenderAnswerTableWithLetterLevel${level}_thenShows${name}`, () => {
     // Given
-    const answers = [anAnswer("Raichu", "Raichu", 26), anAnswer("Rattata", "Rattata", 19)];
+    const hints = { numbers: false, letters: level };
 
     // When
-    const html = render(createElement(AnswerTable, { answers, found: new Set(), revealed: false, hints: { numbers: false, letters: level } }));
+    const html = render(createElement(AnswerTable, { answers: GALE, found: new Set(found), revealed: false, hints }));
 
     // Then
-    for (const hint of expected) {
-      assert.match(html, new RegExp(`>${hint}<`));
-    }
+    assert.match(html, new RegExp(`>${expected}<`));
   });
 }
+
+test("whenRenderAnswerTableWithLetterLevel2_thenSkipsMissingAnswersToFindNeighbors", () => {
+  // Given
+  const answers = [anAnswer("Galedouce"), anAnswer("Galegon"), anAnswer("Galeking"), anAnswer("Galekid")];
+  const hints = { numbers: false, letters: 2 };
+
+  // When
+  const html = render(createElement(AnswerTable, { answers, found: new Set([0, 3]), revealed: false, hints }));
+
+  // Then
+  assert.match(html, />G a l e _ _ _</);
+  assert.match(html, />G a l e k i _ _</);
+});
+
+test("whenRenderAnswerTableWithLetterLevel2_thenShowsLettersSharedWithTheCloserFoundNeighbor", () => {
+  // Given
+  const answers = [anAnswer("Amonistar"), anAnswer("Ampharos"), anAnswer("Ampibidou")];
+  const hints = { numbers: false, letters: 2 };
+
+  // When
+  const html = render(createElement(AnswerTable, { answers, found: new Set([0, 2]), revealed: false, hints }));
+
+  // Then
+  assert.match(html, />A m p _ _ _ _ _</);
+});
 
 test("whenRenderQuiz_thenShowsHintButtons", () => {
   // Given
@@ -216,5 +266,5 @@ test("whenRenderQuiz_thenShowsHintButtons", () => {
 
   // Then
   assert.match(html, /<button[^>]*aria-pressed="false"[^>]*>(?:(?!<\/button>).)*Indice : numéros/s);
-  assert.match(html, /<button(?:(?!disabled)[^>])*>(?:(?!<\/button>).)*Indice : 1re lettre/s);
+  assert.match(html, /<button(?:(?!disabled)[^>])*>(?:(?!<\/button>).)*Indice : longueur/s);
 });
