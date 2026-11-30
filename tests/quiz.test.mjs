@@ -196,10 +196,32 @@ test("whenRenderAnswerTableWithHints_thenShowsNumberAndLettersOfMissingAnswers",
   const html = render(createElement(AnswerTable, { answers, found: new Set([0]), revealed: false, hints }));
 
   // Then
-  assert.match(html, /Salamèche/);
-  assert.doesNotMatch(html, /#004/);
   assert.match(html, /#006/);
   assert.match(html, /D _ _ _ _ _ _ _ _/);
+});
+
+test("whenRenderAnswerTableWithNumberHint_thenShowsNumberOfFoundAnswers", () => {
+  // Given
+  const answers = [anAnswer("Salamèche", "Salamèche", 4)];
+  const hints = { numbers: true, letters: 2 };
+
+  // When
+  const html = render(createElement(AnswerTable, { answers, found: new Set([0]), revealed: false, hints }));
+
+  // Then
+  assert.match(html, /Salamèche.*#004/s);
+  assert.doesNotMatch(html, /S _/);
+});
+
+test("whenRenderAnswerTableWithoutNumberHint_thenShowsOnlyNameOfFoundAnswers", () => {
+  // Given
+  const answers = [anAnswer("Salamèche", "Salamèche", 4)];
+
+  // When
+  const html = render(createElement(AnswerTable, { answers, found: new Set([0]), revealed: false }));
+
+  // Then
+  assert.doesNotMatch(html, /#004/);
 });
 
 test("whenRenderAnswerTableWithoutHints_thenShowsNoHint", () => {

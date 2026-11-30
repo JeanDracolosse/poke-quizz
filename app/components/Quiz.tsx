@@ -6,7 +6,7 @@ import {
     type Answer, countHintLetters, findLetterKeys, findMatches, formatLetterHint, type LetterLevel,
 } from "../util/quiz";
 
-/** Hints shown in the cells of the answers not found yet. */
+/** Hints shown in the cells of the answers not found yet. The number also shows next to the found names. */
 type Hints = { numbers: boolean, letters: LetterLevel };
 
 type TableProps = { answers: Answer[], found: Set<number>, revealed: boolean, hints?: Hints };
@@ -16,7 +16,11 @@ const NO_HINTS: Hints = { numbers: false, letters: 0 };
 const LETTER_BUTTON_LABELS = ["Indice : longueur", "Indice : 1re lettre", "Indice : 1re lettre"];
 
 
-const CELL_STYLE = { border: "1px solid var(--mantine-color-gray-6)", display: "flex", alignItems: "center" };
+function formatNumber({ speciesId }: Answer): string {
+    return `#${String(speciesId).padStart(3, "0")}`;
+}
+
+const CELL_STYLE ={ border: "1px solid var(--mantine-color-gray-6)", display: "flex", alignItems: "center" };
 
 /**
  * Shows the found answers, and the missed ones in red once revealed: 2 columns on phones, more on wider screens.
@@ -29,13 +33,23 @@ export const AnswerTable = memo(function AnswerTable({ answers, found, revealed,
 
     function renderHint(answer: Answer, index: number) {
         const parts = [
-            hints.numbers && `#${String(answer.speciesId).padStart(3, "0")}`,
+            hints.numbers && formatNumber(answer),
             hints.letters > 0 && formatLetterHint(answer.name, hintLetters[index]),
         ].filter(Boolean)
         return parts.length > 0 && (
             // Keeps the spaces of the letter hint.
             <Text span size="sm" c="dimmed" style={{ whiteSpace: "pre-wrap" }}>{parts.join("   ")}</Text>
         )
+    }
+
+    /** The name, followed by the number when the number hint is on. */
+    function renderName(answer: Answer) {
+        return hints.numbers ? (
+            <Flex gap="xs" align="baseline">
+                {answer.name}
+                <Text span size="sm" c="dimmed">{formatNumber(answer)}</Text>
+            </Flex>
+        ) : answer.name
     }
 
     return (
@@ -50,7 +64,7 @@ export const AnswerTable = memo(function AnswerTable({ answers, found, revealed,
                     px="xs"
                     c={found.has(index) ? undefined : "red"}
                     style={CELL_STYLE}>
-                    {found.has(index) || revealed ? answer.name : renderHint(answer, index)}
+                    {found.has(index) || revealed ? renderName(answer) : renderHint(answer, index)}
                 </Box>
             ))}
         </Box>
