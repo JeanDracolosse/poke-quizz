@@ -265,3 +265,33 @@ test("whenIsLearnable_thenRejectsZMaxShadowAndPartnerMoves", () => {
   }
   assert.deepEqual(accepted.filter(name => /^Max |Torque$/.test(name)), []);
 });
+
+test("whenDrawCriteriaWithRanges_thenRangesContainTheValues", () => {
+  // Given
+  const ranges = { hp: 1, attack: 255, total: 318, height: 0.3, weight: 6.9 };
+
+  // When
+  const draws = Array.from({ length: 300 }, () => drawCriteria(5, NO_CRITERIA, Math.random, ranges));
+
+  // Then
+  for (const criteria of draws) {
+    for (const [criterion, value] of Object.entries(ranges)) {
+      const [min, max] = criteria[criterion];
+      assert.ok(criteria[criterion].length === 2, `${criterion} not drawn`);
+      assert.ok((min === "" || Number(min) <= value) && (max === "" || value <= Number(max)), `${criterion} ${min}-${max}`);
+      assert.ok(min !== "" || max !== "");
+    }
+  }
+});
+
+test("whenDrawCriteriaWithRanges_thenSkipsRangesWithoutValue", () => {
+  // Given
+  const ranges = { speed: 80 };
+
+  // When
+  const criteria = drawCriteria(5, NO_CRITERIA, Math.random, ranges);
+
+  // Then
+  assert.equal(countDraws(criteria), 1);
+  assert.equal(criteria.speed.length, 2);
+});

@@ -10,15 +10,14 @@ function render() {
   return renderToStaticMarkup(createElement(MantineProvider, null, createElement(CriteriaSelects, props)));
 }
 
-test("whenRenderWithoutCriteria_thenDisablesSearch", () => {
+test("whenRender_thenHidesSearchButton", () => {
   // Given
 
   // When
   const html = render();
 
   // Then
-  const searchButton = html.match(/<button[^>]*>(?:(?!<\/button>).)*parti/s)[0];
-  assert.match(searchButton, /disabled/);
+  assert.doesNotMatch(html, /parti/);
   assert.doesNotMatch(html, /Choisissez au moins un critère/);
 });
 
@@ -47,7 +46,7 @@ test("whenRender_thenShowsRandomCountAndButtons", () => {
 
 test("whenRender_thenShowsActionsInOneBar", () => {
   // Given
-  const buttons = ["Au hasard", "Personnalisé", "Tout effacer", "C&#x27;est parti !"];
+  const buttons = ["Au hasard", "Personnalisé", "Tout effacer"];
 
   // When
   const html = render();

@@ -199,16 +199,36 @@ function drawRange(limit: number, random: () => number): string[] {
     return kind === 1 ? ["", String(a)] : [String(Math.min(a, b)), String(Math.max(a, b))];
 }
 
+/** Draws a range within 1 and the limit that contains the value: a min, a max, or both. */
+function drawRangeAround(value: number, limit: number, random: () => number): string[] {
+    const floor = Math.floor(value);
+    const ceil = Math.max(1, Math.ceil(value));
+    const min = String(1 + Math.floor(random() * floor));
+    const max = String(ceil + Math.floor(random() * (Math.max(limit, ceil) - ceil + 1)));
+    // A value under 1 can't have a min of 1 or more.
+    const kind = floor < 1 ? 1 : Math.floor(random() * 3);
+    return kind === 0 ? [min, ""] : kind === 1 ? ["", max] : [min, max];
+}
+
+/** Value of each range criterion for one Pokémon. */
+export type RangeValues = Partial<Record<RangeCriterion, number>>;
+
 /**
  * Draws random criteria. A criterion that accepts several values can be drawn several times.
- * Ranges get random bounds. Other criteria without values are never drawn.
+ * Ranges get random bounds, around their value when ranges are given. Other criteria without values are never drawn.
  *
  * @param count - Number of values to draw, fewer if there aren't enough.
  * @param values - Possible values of each criterion.
  * @param random - Random number generator, from 0 to 1 excluded.
+ * @param ranges - Values that the drawn ranges must contain. When given, ranges without a value are never drawn.
  * @returns The drawn criteria.
  */
-export function drawCriteria(count: number, values: Criteria, random: () => number = Math.random): Criteria {
+export function drawCriteria(
+    count: number,
+    values: Criteria,
+    random: () => number = Math.random,
+    ranges?: RangeValues,
+): Criteria {
     const pick = <T,>(items: T[]) => items[Math.floor(random() * items.length)];
     const drawn: Criteria = { ...NO_CRITERIA };
 
@@ -216,16 +236,19 @@ export function drawCriteria(count: number, values: Criteria, random: () => numb
         const findRemaining = (criterion: Criterion) => values[criterion]
             .filter(value => !drawn[criterion].includes(value) && !conflicts(criterion, value, drawn));
         const isAvailable = (criterion: Criterion) => isRange(criterion)
-            ? drawn[criterion].length === 0
+            ? drawn[criterion].length === 0 && (ranges === undefined || ranges[criterion] !== undefined)
             : drawn[criterion].length < MAX_VALUES[criterion] && findRemaining(criterion).length > 0;
         const available = CRITERIA.filter(isAvailable);
         if (available.length === 0) {
             break;
         }
         const criterion = pick(available);
-        drawn[criterion] = isRange(criterion)
-            ? drawRange(RANGE_LIMITS[criterion], random)
-            : [...drawn[criterion], pick(findRemaining(criterion))];
+        const rangeValue = isRange(criterion) ? ranges?.[criterion] : undefined;
+        drawn[criterion] = !isRange(criterion)
+            ? [...drawn[criterion], pick(findRemaining(criterion))]
+            : rangeValue === undefined
+                ? drawRange(RANGE_LIMITS[criterion], random)
+                : drawRangeAround(rangeValue, RANGE_LIMITS[criterion], random);
     }
 
     return drawn;

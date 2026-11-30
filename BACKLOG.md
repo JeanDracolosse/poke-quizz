@@ -41,7 +41,12 @@ Ranked, most useful first.
 
 ## Random draw
 
-- [ ] A draw can have no result (a habitat with a recent generation, two unrelated attacks). Avoid the known impossible pairs?
+- [x] A draw could have no result. It now draws from a random Pokémon's own values.
+- [x] Random request checked on PokeAPI (request 9, `random.*` fixtures): accepted, 86 KB for 10 Pokémon.
+- [ ] Not covered by request 9: Silvally, Alcremie forms without generation rows, and a batch with an id PokeAPI doesn't have.
+- [ ] Show which Pokémon was drawn, once the quiz is won or given up?
+- [ ] `LAST_FORM_ID` (10554) is fixed: newer forms are never drawn.
+- [ ] Ranges often draw trivial bounds (PV ≥ 1): draw them closer to the value?
 
 ## PokeAPI usage
 

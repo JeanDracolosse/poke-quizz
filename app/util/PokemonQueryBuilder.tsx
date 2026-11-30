@@ -25,7 +25,7 @@ type PokemonForm = {
 type ChainSpecies = { id: number; evolves_from_species_id: number | null; pokemonevolutions?: Evolution[]; };
 
 /** A Pokémon as requested. The chain and stats are there only when a criterion needs them. */
-type Pokemon = {
+export type Pokemon = {
     id: number;
     pokemonstats?: { base_stat: number; }[];
     pokemonforms: PokemonForm[];
@@ -60,7 +60,7 @@ const MAIN_FORM_IDS = new Map(
     Object.entries(DUPLICATE_FORMS).flatMap(([mainId, duplicateIds]) => duplicateIds.map(id => [id, Number(mainId)] as const))
 );
 
-function findEntries(pokemon: Pokemon): Entry[] {
+export function findEntries(pokemon: Pokemon): Entry[] {
     if (TYPED_FORM_POKEMON_IDS.includes(pokemon.id)) {
         return pokemon.pokemonforms
             .map(form => ({ pokemon, form, typeId: form.pokemonformtypes?.[0]?.type.id ?? NORMAL_TYPE_ID }))
@@ -77,7 +77,7 @@ function compareForms(a: PokemonForm, b: PokemonForm): number {
 }
 
 /** Generation that introduced the form. */
-function findGeneration({ pokemonformgenerations, version_group_id }: PokemonForm): number {
+export function findGeneration({ pokemonformgenerations, version_group_id }: PokemonForm): number {
     if (pokemonformgenerations.length > 0) {
         return Math.min(...pokemonformgenerations.map(({ generation_id }) => generation_id));
     }
@@ -96,11 +96,11 @@ function findNextSpecies(pokemon: Pokemon): ChainSpecies[] {
     return findChain(pokemon).filter(({ evolves_from_species_id }) => evolves_from_species_id === pokemon.pokemonspecy.id);
 }
 
-function findNextEvolutions(pokemon: Pokemon): Evolution[] {
+export function findNextEvolutions(pokemon: Pokemon): Evolution[] {
     return findNextSpecies(pokemon).flatMap(species => species.pokemonevolutions ?? []);
 }
 
-function isEvolving(pokemon: Pokemon): boolean {
+export function isEvolving(pokemon: Pokemon): boolean {
     return findNextSpecies(pokemon).length > 0;
 }
 
@@ -108,12 +108,12 @@ function isInRange(value: number, { min = -Infinity, max = Infinity }: Range): b
     return min <= value && value <= max;
 }
 
-function findTotal(pokemon: Pokemon): number {
+export function findTotal(pokemon: Pokemon): number {
     return (pokemon.pokemonstats ?? []).reduce((total, { base_stat }) => total + base_stat, 0);
 }
 
 /** Position in the evolution chain, from 1, or undefined when the chain doesn't lead to the species. */
-function findEvolutionStage(pokemon: Pokemon): number | undefined {
+export function findEvolutionStage(pokemon: Pokemon): number | undefined {
     const chain = findChain(pokemon);
     const findNextIds = (ids: (number | null)[]) => chain
         .filter(({ evolves_from_species_id }) => ids.includes(evolves_from_species_id))
@@ -156,8 +156,9 @@ const STAT_FIELDS = `
  * @param chain - Whether to request the evolution chain.
  * @param evolutions - Whether to request the evolution rows of the chain.
  * @param stats - Whether to request the base stats.
+ * @param speciesFields - More fields of the species.
  */
-function buildFields({ chain = false, evolutions = false, stats = false }): string {
+export function buildFields({ chain = false, evolutions = false, stats = false, speciesFields = "" }): string {
     const evolutionFields = evolutions ? `
               pokemonevolutions {${EVOLUTION_FIELDS}
               }` : "";
@@ -191,7 +192,7 @@ function buildFields({ chain = false, evolutions = false, stats = false }): stri
           }
         }
         pokemonspecy {
-          id${chainFields}
+          id${speciesFields}${chainFields}
           pokemonspeciesnames${LANGUAGES} {
             language_id
             name

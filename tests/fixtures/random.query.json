@@ -1,0 +1,17 @@
+{
+  "query": "query RandomPokemon($ids: [Int!]!) {\n      pokemon(where: { id: { _in: $ids } }) {\n        id\n        pokemonforms {\n          id\n          is_default\n          is_battle_only\n          is_mega\n          version_group_id\n          pokemonformtypes {\n            type {\n              id\n            }\n          }\n          pokemonformgenerations {\n            generation_id\n          }\n          pokemonformnames(where: { language_id: { _in: [5, 9] } }) {\n            language_id\n            pokemon_name\n          }\n        }\n        pokemonspecy {\n          id\n          is_baby\n          is_legendary\n          is_mythical\n          pokemonshape { id }\n          pokemoncolor { id }\n          pokemonhabitat { id }\n          pokemonegggroups { egggroup { id } }\n          evolutionchain {\n            pokemonspecies {\n              id\n              evolves_from_species_id\n              pokemonevolutions {\n              evolution_trigger_id\n              min_level\n              held_item_id\n              min_happiness\n              min_affection\n              min_beauty\n              known_move_id\n              known_move_type_id\n              location_id\n              party_species_id\n              party_type_id\n              needs_overworld_rain\n              turn_upside_down\n              }\n            }\n          }\n          pokemonspeciesnames(where: { language_id: { _in: [5, 9] } }) {\n            language_id\n            name\n          }\n        }\n        height\n        weight\n        pokemonstats { base_stat stat_id }\n        pokemontypes { type { id } }\n        pokemonabilities { ability { id } }\n        pokemonmoves(distinct_on: move_id) { move_id }\n      }\n    }",
+  "variables": {
+    "ids": [
+      2,
+      133,
+      172,
+      493,
+      700,
+      869,
+      1000,
+      1025,
+      10100,
+      10250
+    ]
+  }
+}

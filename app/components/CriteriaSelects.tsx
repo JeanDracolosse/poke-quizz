@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import PokemonQueryBuilder from "../util/PokemonQueryBuilder";
 import fetchAnswers from "../util/fetchAnswers";
 import { findEggGroupLabel } from "../util/appearance";
-import {
-    type Criteria, type Criterion, drawCriteria, isLearnable, MAX_LEVEL, NO_CRITERIA, RANGE_CRITERIA, type SelectData, STAT_IDS,
-    summarizeCriteria, toBound,
-} from "../util/criteria";
-import { EVOLUTION_METHOD_DATA, type EvolutionMethod } from "../util/evolutionRules";
+import { type Criteria, type Criterion, MAX_LEVEL, NO_CRITERIA, type SelectData, summarizeCriteria } from "../util/criteria";
+import { toQueryBuilder } from "../util/criteriaQuery";
+import { EVOLUTION_METHOD_DATA } from "../util/evolutionRules";
+import { drawFromPokemon, RandomPokemonQueue } from "../util/randomPokemon";
 import CriteriaForm from "./CriteriaForm";
 import { ColorIcon, CriterionChip, OptionDetails, ShapeIcon } from "./CriteriaOptions";
 import Quiz from "./Quiz";
@@ -35,6 +33,8 @@ const LEVEL_DATA = toNumberData(MAX_LEVEL);
 // Their chips show the details of each chosen value on hover.
 const DETAILED_CRITERIA: Criterion[] = ["move", "ability"];
 const MAX_RANDOM_CRITERIA = Object.keys(NO_CRITERIA).length;
+// Kept between draws, so that most draws need no request for the Pokémon.
+const randomPokemon = new RandomPokemonQueue();
 
 function toSelectData(options: Option[]): SelectData {
     return options.map(({ id, name, details, description }) => ({ value: id, label: name, details, description }));
@@ -42,13 +42,6 @@ function toSelectData(options: Option[]): SelectData {
 
 function toNumberData(max: number): SelectData {
     return Array.from({ length: max }, (_, n) => (n + 1).toString()).map(value => ({ value, label: value }));
-}
-
-function findDrawableValues(data: Record<Criterion, SelectData>): Criteria {
-    const values = Object.fromEntries(
-        Object.entries(data).map(([criterion, options]) => [criterion, options.map(({ value }) => value)])
-    ) as Criteria;
-    return { ...values, move: values.move.filter(isLearnable) };
 }
 
 export default function CriteriaSelects({ abilities, types, moves, shapes, eggGroups, habitats, colors }: Props) {
@@ -97,48 +90,40 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
         setSearchFailed(false)
     }
 
-    async function handleSearch() {
-        // Removes the previous quiz, so that the next one starts from zero.
+    /** Draws criteria from a random Pokémon, then searches, so that the Pokémon is always found. */
+    async function handleRandomSearch() {
         setResults(null)
-        const queryBuilder = new PokemonQueryBuilder()
-        criteria.generation.forEach(id => queryBuilder.withGeneration(parseInt(id)))
-        criteria.ability.forEach(id => queryBuilder.withAbility(parseInt(id)))
-        criteria.type.forEach(id => queryBuilder.withType(parseInt(id)))
-        criteria.move.forEach(id => queryBuilder.withMove(parseInt(id)))
-        criteria.shape.forEach(id => queryBuilder.withShape(parseInt(id)))
-        criteria.eggGroup.forEach(id => queryBuilder.withEggGroup(parseInt(id)))
-        criteria.habitat.forEach(id => queryBuilder.withHabitat(parseInt(id)))
-        criteria.color.forEach(id => queryBuilder.withColor(parseInt(id)))
-        criteria.evolutionStage.forEach(stage => queryBuilder.withEvolutionStage(parseInt(stage)))
-        criteria.baby.forEach(answer => queryBuilder.withBaby(answer === YES))
-        criteria.legendary.forEach(answer => queryBuilder.withLegendary(answer === YES))
-        criteria.mythical.forEach(answer => queryBuilder.withMythical(answer === YES))
-        criteria.evolve.forEach(answer => queryBuilder.withEvolve(answer !== YES))
-        criteria.evolutionMethod.forEach(method => queryBuilder.withEvolutionMethod(method as EvolutionMethod))
-        criteria.evolutionLevel.forEach(level => queryBuilder.withEvolutionLevel(parseInt(level)))
-        for (const criterion of RANGE_CRITERIA) {
-            const [min, max] = criteria[criterion].map(toBound)
-            if (criterion === "total") {
-                queryBuilder.withTotal(min, max)
-            } else if (criterion === "height") {
-                queryBuilder.withHeight(min, max)
-            } else if (criterion === "weight") {
-                queryBuilder.withWeight(min, max)
-            } else {
-                queryBuilder.withStat(STAT_IDS[criterion], min, max)
-            }
-        }
-
         setSearchFailed(false)
         setIsSearching(true)
         try {
-            setResults(await fetchAnswers(queryBuilder, types))
+            const drawn = drawFromPokemon(Number(randomCount), await randomPokemon.next())
+            setCriteria(drawn)
+            await search(drawn)
         } catch (error) {
             console.error(error)
             setSearchFailed(true)
         } finally {
             setIsSearching(false)
         }
+    }
+
+    async function handleSearch() {
+        setResults(null)
+        setSearchFailed(false)
+        setIsSearching(true)
+        try {
+            await search(criteria)
+        } catch (error) {
+            console.error(error)
+            setSearchFailed(true)
+        } finally {
+            setIsSearching(false)
+        }
+    }
+
+    /** Fetches the Pokémon matching the criteria and starts their quiz. */
+    async function search(criteria: Criteria) {
+        setResults(await fetchAnswers(toQueryBuilder(criteria), types))
     }
 
     return (
@@ -158,7 +143,9 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                             disabled={isSearching} />
                         <Button
                             variant="light"
-                            onClick={() => changeCriteria(drawCriteria(Number(randomCount), findDrawableValues(data)))}
+                            onClick={handleRandomSearch}
+                            // In custom mode, the search button shows the loading instead.
+                            loading={isSearching && !isCustom}
                             disabled={isSearching || Number(randomCount) < 1}>
                             Au hasard
                         </Button>
@@ -177,9 +164,11 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
                             disabled={isSearching || !hasCriteria}>
                             Tout effacer
                         </Button>
-                        <Button onClick={handleSearch} disabled={!hasCriteria} loading={isSearching}>
-                            C&apos;est parti !
-                        </Button>
+                        {isCustom && (
+                            <Button onClick={handleSearch} disabled={!hasCriteria} loading={isSearching}>
+                                C&apos;est parti !
+                            </Button>
+                        )}
                     </Group>
                 </Flex>
             </Grid.Col>
