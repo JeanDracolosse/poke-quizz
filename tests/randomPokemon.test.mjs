@@ -4,7 +4,7 @@ import { NO_CRITERIA } from "../app/util/criteria.tsx";
 import { toQueryBuilder } from "../app/util/criteriaQuery.tsx";
 import { DUPLICATE_FORMS, EXCLUDED_POKEMON_IDS } from "../app/util/formRules.tsx";
 import {
-  BATCH_SIZE, describePokemon, drawFromPokemon, drawPokemonIds, RandomPokemonQueue,
+  BATCH_SIZE, describePokemon, DRAWABLE_IDS, drawFromPokemon, drawPokemonIds, RandomPokemonQueue,
 } from "../app/util/randomPokemon.tsx";
 import { anEvolution, aRandomPokemon, aResponse, FRENCH, readFixture } from "./helpers.mjs";
 
@@ -144,7 +144,18 @@ test("whenDrawPokemonIds_thenSkipsExcludedAndDuplicateIds", () => {
 
   // Then
   assert.deepEqual(ids.filter(id => skipped.includes(id)), []);
-  assert.deepEqual(ids.filter(id => !(id >= 1 && id <= 1025) && !(id >= 10001 && id <= 10554)), []);
+  assert.deepEqual(ids.filter(id => !(id >= 1 && id <= 1025) && !(id >= 10001 && id <= 10326)), []);
+});
+
+test("whenComparingRecordedIds_thenDrawableIdsAreTheCountedPokemon", () => {
+  // Given
+  const skipped = [...EXCLUDED_POKEMON_IDS, ...Object.values(DUPLICATE_FORMS).flat()];
+
+  // When
+  const recorded = readFixture("stats").pokemon.map(({ id }) => id).filter(id => !skipped.includes(id));
+
+  // Then
+  assert.deepEqual(DRAWABLE_IDS, recorded);
 });
 
 test("whenDrawPokemonIds_thenIdsAreDistinct", () => {

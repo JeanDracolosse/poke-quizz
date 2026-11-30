@@ -118,8 +118,21 @@ export const MAX_VALUES: Record<Criterion, number> = {
 /** Highest evolution level. */
 export const MAX_LEVEL = 100;
 
-/** Highest bound of each range criterion. */
-export const RANGE_LIMITS: Record<RangeCriterion, number> = { ...forRanges(() => 255), total: 1200, height: 100, weight: 1000 };
+/**
+ * Lowest and highest value of each range criterion among the counted Pokémon, in meters and kilograms for height
+ * and weight. Checked against the recorded PokeAPI data in tests/criteria.test.mjs.
+ */
+export const RANGE_LIMITS: Record<RangeCriterion, { min: number; max: number; }> = {
+    hp: { min: 1, max: 255 },
+    attack: { min: 5, max: 190 },
+    defense: { min: 5, max: 230 },
+    specialAttack: { min: 10, max: 216 },
+    specialDefense: { min: 20, max: 230 },
+    speed: { min: 5, max: 200 },
+    total: { min: 175, max: 780 },
+    height: { min: 0.1, max: 75 },
+    weight: { min: 0.1, max: 1000 },
+};
 
 const CRITERIA = Object.keys(NO_CRITERIA) as Criterion[];
 
@@ -188,9 +201,16 @@ export function summarizeCriteria(
         }));
 }
 
-/** Draws a range within 1 and the limit: a min, a max, or both. */
-function drawRange(limit: number, random: () => number): string[] {
-    const drawBound = () => 1 + Math.floor(random() * limit);
+type Limits = { min: number; max: number; };
+
+/** Draws a whole number from first to last, both included. */
+function drawInteger(first: number, last: number, random: () => number): number {
+    return first + Math.floor(random() * (last - first + 1));
+}
+
+/** Draws a range of whole numbers within the limits: a min, a max, or both. */
+function drawRange({ min, max }: Limits, random: () => number): string[] {
+    const drawBound = () => drawInteger(Math.ceil(min), Math.floor(max), random);
     const [a, b] = [drawBound(), drawBound()];
     const kind = Math.floor(random() * 3);
     if (kind === 0 || a === b) {
@@ -199,15 +219,29 @@ function drawRange(limit: number, random: () => number): string[] {
     return kind === 1 ? ["", String(a)] : [String(Math.min(a, b)), String(Math.max(a, b))];
 }
 
-/** Draws a range within 1 and the limit that contains the value: a min, a max, or both. */
-function drawRangeAround(value: number, limit: number, random: () => number): string[] {
-    const floor = Math.floor(value);
-    const ceil = Math.max(1, Math.ceil(value));
-    const min = String(1 + Math.floor(random() * floor));
-    const max = String(ceil + Math.floor(random() * (Math.max(limit, ceil) - ceil + 1)));
-    // A value under 1 can't have a min of 1 or more.
-    const kind = floor < 1 ? 1 : Math.floor(random() * 3);
-    return kind === 0 ? [min, ""] : kind === 1 ? ["", max] : [min, max];
+/**
+ * Draws a range of whole numbers that contains the value: a min, a max, or both.
+ * Bounds stay strictly inside the limits, so that each one leaves out some Pokémon.
+ *
+ * @returns The range, or no range when no bound fits (a value at both limits).
+ */
+function drawRangeAround(value: number, { min, max }: Limits, random: () => number): string[] {
+    const lows = [Math.floor(min) + 1, Math.floor(value)];
+    const highs = [Math.ceil(value), Math.ceil(max) - 1];
+    const kinds = [
+        ...(lows[0] <= lows[1] ? ["min"] : []),
+        ...(highs[0] <= highs[1] ? ["max"] : []),
+    ];
+    if (kinds.length === 2) {
+        kinds.push("both");
+    }
+    if (kinds.length === 0) {
+        return [];
+    }
+    const kind = kinds[Math.floor(random() * kinds.length)];
+    const low = kind === "max" ? "" : String(drawInteger(lows[0], lows[1], random));
+    const high = kind === "min" ? "" : String(drawInteger(highs[0], highs[1], random));
+    return [low, high];
 }
 
 /** Value of each range criterion for one Pokémon. */

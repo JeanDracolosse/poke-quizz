@@ -11,3 +11,4 @@
 | 7 | 2026-11-26T17:38:57.234Z | evolution rows of evolved species, stat filter variable, empty _and | 200 | evolutions.query.graphql, evolutions.response.json |
 | 8 | 2026-11-26T18:10:57.025Z | batched: stat_id filter, aggregate count and sum predicates | 200 | statfilters.query.json, statfilters.response.json |
 | 9 | 2026-11-30T20:25:30.892Z | random draw batch of 10 ids (RandomPokemon query) | 200 | random.query.json, random.response.json |
+| 10 | 2026-11-30T21:03:38.806Z | stats, height and weight of every counted Pokémon, for the range limits | 200 | stats.query.json, stats.response.json |

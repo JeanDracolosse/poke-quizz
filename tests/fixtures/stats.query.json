@@ -1,0 +1,11 @@
+{
+  "query": "query Stats($excluded: [Int!]!) { pokemon(where: { id: { _nin: $excluded } }, order_by: { id: asc }) { id height weight pokemonstats { stat_id base_stat } } }",
+  "variables": {
+    "excluded": [
+      10158,
+      10159,
+      10190,
+      10263
+    ]
+  }
+}

@@ -49,11 +49,10 @@ export default function CriteriaForm({ criteria, data, onChange, disabled }: Pro
     /** Props of the min (bound 0) or max (bound 1) input of a range criterion. */
     function rangeProps(criterion: RangeCriterion, bound: 0 | 1) {
         const [min = "", max = ""] = criteria[criterion]
-        const limit = RANGE_LIMITS[criterion]
+        const { min: lowest, max: limit } = RANGE_LIMITS[criterion]
         const name = bound === 0 ? "min" : "max"
         // Heights and weights have one decimal, like in the Pokédex.
         const hasUnit = criterion in RANGE_UNITS
-        const lowest = hasUnit ? 0 : 1
         return {
             ...NUMBER_PROPS,
             ...(hasUnit && { allowDecimal: true, decimalScale: 1, decimalSeparator: "," }),

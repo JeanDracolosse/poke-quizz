@@ -25,10 +25,10 @@ export type RandomPokemon = Pokemon & {
     };
 };
 
-// Highest ids in the recorded PokeAPI data, for the species and for the alternate forms.
+// Pokémon ids in the recorded PokeAPI data (stats fixture), for the species and for the alternate forms.
 const LAST_SPECIES_ID = 1025;
 const FIRST_FORM_ID = 10001;
-const LAST_FORM_ID = 10554;
+const LAST_FORM_ID = 10326;
 
 /** Pokémon fetched per request. The next draws use them without a request. */
 export const BATCH_SIZE = 10;

@@ -45,8 +45,9 @@ Ranked, most useful first.
 - [x] Random request checked on PokeAPI (request 9, `random.*` fixtures): accepted, 86 KB for 10 Pokémon.
 - [ ] Not covered by request 9: Silvally, Alcremie forms without generation rows, and a batch with an id PokeAPI doesn't have.
 - [ ] Show which Pokémon was drawn, once the quiz is won or given up?
-- [ ] `LAST_FORM_ID` (10554) is fixed: newer forms are never drawn.
-- [ ] Ranges often draw trivial bounds (PV ≥ 1): draw them closer to the value?
+- [ ] `LAST_FORM_ID` (10326, from request 10) is fixed: newer forms are never drawn. Refresh the `stats` fixture when PokeAPI adds some.
+- [x] Range limits are the real lowest and highest values (request 10), and a drawn bound never equals them.
+- [ ] Ranges can still draw loose bounds (PV ≤ 250): draw them closer to the value?
 
 ## PokeAPI usage
 

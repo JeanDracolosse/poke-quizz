@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import {
-  drawCriteria, isLearnable, MAX_VALUES, NO_CRITERIA, RANGE_CRITERIA, RANGE_LIMITS, summarizeCriteria, toRange,
+  drawCriteria, isLearnable, MAX_VALUES, NO_CRITERIA, RANGE_CRITERIA, RANGE_LIMITS, STAT_IDS, summarizeCriteria, toRange,
 } from "../app/util/criteria.tsx";
 import { getMoves } from "../lib/PokemonDataList.tsx";
 import { ENGLISH, FRENCH } from "./helpers.mjs";
@@ -146,7 +146,8 @@ test("whenDrawRange_thenDrawsOneOrTwoBoundsWithinLimits", () => {
     assert.deepEqual(others, []);
     assert.ok(min !== undefined || max !== undefined);
     for (const bound of [min, max].filter(bound => bound !== undefined)) {
-      assert.ok(Number.isInteger(bound) && 1 <= bound && bound <= RANGE_LIMITS[criterion], `${criterion} ${bound}`);
+      const { min: lowest, max: highest } = RANGE_LIMITS[criterion];
+      assert.ok(Number.isInteger(bound) && lowest <= bound && bound <= highest, `${criterion} ${bound}`);
     }
     assert.ok(min === undefined || max === undefined || min < max);
   }
@@ -282,6 +283,56 @@ test("whenDrawCriteriaWithRanges_thenRangesContainTheValues", () => {
       assert.ok(min !== "" || max !== "");
     }
   }
+});
+
+test("whenComparingRecordedStats_thenRangeLimitsAreTheLowestAndHighestValues", () => {
+  // Given
+  const { pokemon } = JSON.parse(fs.readFileSync(new URL("./fixtures/stats.response.json", import.meta.url), "utf8")).data;
+  const statOf = (p, statId) => p.pokemonstats.find(({ stat_id }) => stat_id === statId).base_stat;
+  const values = {
+    ...Object.fromEntries(Object.entries(STAT_IDS).map(([criterion, statId]) => [criterion, pokemon.map(p => statOf(p, statId))])),
+    total: pokemon.map(p => p.pokemonstats.reduce((total, { base_stat }) => total + base_stat, 0)),
+    // PokeAPI counts in decimeters and hectograms.
+    height: pokemon.map(p => p.height / 10),
+    weight: pokemon.map(p => p.weight / 10),
+  };
+
+  // When
+  const limits = Object.fromEntries(Object.entries(values).map(([criterion, list]) =>
+    [criterion, { min: Math.min(...list), max: Math.max(...list) }]));
+
+  // Then
+  assert.deepEqual(RANGE_LIMITS, limits);
+});
+
+test("whenDrawCriteriaWithRanges_thenBoundsStayStrictlyInsideLimits", () => {
+  // Given
+  const ranges = { hp: 1, attack: 100, total: 500, height: 0.1, weight: 50 };
+
+  // When
+  const draws = Array.from({ length: 300 }, () => drawCriteria(5, NO_CRITERIA, Math.random, ranges));
+
+  // Then
+  for (const criteria of draws) {
+    for (const criterion of Object.keys(ranges)) {
+      // A min at the lowest value, or a max at the highest, would leave out no Pokémon.
+      const { min: lowest, max: highest } = RANGE_LIMITS[criterion];
+      const [min, max] = criteria[criterion];
+      assert.ok(min === "" || (lowest < Number(min) && Number(min) <= highest), `${criterion} min ${min}`);
+      assert.ok(max === "" || (lowest <= Number(max) && Number(max) < highest), `${criterion} max ${max}`);
+    }
+  }
+});
+
+test("whenDrawCriteriaWithValueAtLowestLimit_thenDrawsOnlyAMax", () => {
+  // Given
+  const ranges = { hp: RANGE_LIMITS.hp.min };
+
+  // When
+  const draws = Array.from({ length: 50 }, () => drawCriteria(1, NO_CRITERIA, Math.random, ranges));
+
+  // Then
+  assert.ok(draws.every(({ hp: [min, max] }) => min === "" && max !== ""));
 });
 
 test("whenDrawCriteriaWithRanges_thenSkipsRangesWithoutValue", () => {
