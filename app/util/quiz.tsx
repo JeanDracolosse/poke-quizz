@@ -1,4 +1,8 @@
-export type Answer = { name: string; speciesName: string; speciesId: number; };
+/**
+ * A cell of the quiz. Forms merged into one cell (same stats and types) list their names in `formNames`,
+ * and `name` shows them all.
+ */
+export type Answer = { name: string; speciesName: string; speciesId: number; formNames?: string[]; };
 
 /** Simplifies a name so that accents, capitals, spaces and punctuation don't matter. */
 export function normalizeName(name: string): string {
@@ -77,7 +81,8 @@ export function formatLetterHint(name: string, shown: number): string {
 }
 
 /**
- * Finds the answers that a typed name gives. A species name gives all the forms of the species.
+ * Finds the answers that a typed name gives. A species name gives all the forms of the species,
+ * and any name of a merged cell gives that cell.
  *
  * @param answers - Answers of the quiz.
  * @param typed - Text typed by the player.
@@ -88,6 +93,6 @@ export function findMatches(answers: Answer[], typed: string): number[] {
     if (normalized === "") {
         return [];
     }
-    return answers.flatMap(({ name, speciesName }, index) =>
-        [name, speciesName].some(accepted => normalizeName(accepted) === normalized) ? [index] : []);
+    return answers.flatMap(({ name, speciesName, formNames = [name] }, index) =>
+        [speciesName, ...formNames].some(accepted => normalizeName(accepted) === normalized) ? [index] : []);
 }

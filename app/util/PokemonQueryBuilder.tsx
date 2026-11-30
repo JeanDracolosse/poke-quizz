@@ -56,8 +56,10 @@ const NAME_ORDER = new Intl.Collator("fr", { sensitivity: "base", numeric: true 
 // "???", which players can't obtain.
 const UNKNOWN_TYPE_ID = 10001;
 
+// Main form id of each form in DUPLICATE_FORMS, main forms included.
 const MAIN_FORM_IDS = new Map(
-    Object.entries(DUPLICATE_FORMS).flatMap(([mainId, duplicateIds]) => duplicateIds.map(id => [id, Number(mainId)] as const))
+    Object.entries(DUPLICATE_FORMS)
+        .flatMap(([mainId, duplicateIds]) => [Number(mainId), ...duplicateIds].map(id => [id, Number(mainId)] as const))
 );
 
 export function findEntries(pokemon: Pokemon): Entry[] {
@@ -375,22 +377,27 @@ class PokemonQueryBuilder {
         };
     }
 
-    /** Keeps each form with the same stats and types once, preferring the main one. */
-    removeDuplicates(entries: Entry[]): Entry[] {
-        const shownIds = new Set(entries.map(({ pokemon }) => pokemon.id))
-
-        return entries.filter(({ pokemon: { id } }) => {
-            const mainId = MAIN_FORM_IDS.get(id)
-            if (mainId === undefined) {
-                return true
+    /**
+     * Groups the forms with the same stats and types, so that they count once. The main form comes first in its group.
+     * With a generation filter, duplicates of older forms are dropped.
+     */
+    groupDuplicates(entries: Entry[]): Entry[][] {
+        const kept = entries.filter(({ pokemon: { id } }) =>
+            this.generation === undefined || !DUPLICATES_OF_OLDER_FORMS.includes(id))
+        // Not Map.groupBy: it is too recent for some supported browsers (Safari before 17.4).
+        const groups = new Map<number | Entry, Entry[]>()
+        for (const entry of kept) {
+            // Other entries stay alone, even those of one Pokémon (Arceus's forms).
+            const key = MAIN_FORM_IDS.get(entry.pokemon.id) ?? entry
+            const group = groups.get(key)
+            if (group) {
+                group.push(entry)
+            } else {
+                groups.set(key, [entry])
             }
-            const isOlder = this.generation !== undefined && DUPLICATES_OF_OLDER_FORMS.includes(id)
-            if (isOlder || shownIds.has(mainId)) {
-                return false
-            }
-            shownIds.add(mainId)
-            return true
-        })
+        }
+        const isMain = ({ pokemon: { id } }: Entry) => MAIN_FORM_IDS.get(id) === id
+        return [...groups.values()].map(group => group.toSorted((a, b) => Number(isMain(b)) - Number(isMain(a))))
     }
 
     /** Applies the criteria that PokeAPI doesn't filter on, or only partly. */
@@ -424,16 +431,23 @@ class PokemonQueryBuilder {
             .flatMap(findEntries)
             .filter(entry => this.matches(entry))
 
-        return this.removeDuplicates(entries)
-            .map(entry => ({
-                name: findEntryName(entry, languageId, typeNames)
-                    ?? findEntryName(entry, FALLBACK_LANG_ID, typeNames)
-                    ?? "",
-                speciesName: findSpeciesName(entry.pokemon, languageId)
-                    ?? findSpeciesName(entry.pokemon, FALLBACK_LANG_ID)
-                    ?? "",
-                speciesId: entry.pokemon.pokemonspecy.id,
-            }))
+        const nameOf = (entry: Entry) => findEntryName(entry, languageId, typeNames)
+            ?? findEntryName(entry, FALLBACK_LANG_ID, typeNames)
+            ?? ""
+
+        return this.groupDuplicates(entries)
+            .map(group => {
+                const [{ pokemon }] = group
+                const names = [...new Set(group.map(nameOf))]
+                return {
+                    name: names.join(" / "),
+                    speciesName: findSpeciesName(pokemon, languageId)
+                        ?? findSpeciesName(pokemon, FALLBACK_LANG_ID)
+                        ?? "",
+                    speciesId: pokemon.pokemonspecy.id,
+                    ...(names.length > 1 && { formNames: names }),
+                }
+            })
             .toSorted((a, b) => NAME_ORDER.compare(a.name, b.name))
     }
 }

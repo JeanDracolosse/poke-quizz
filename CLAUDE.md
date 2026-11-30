@@ -44,7 +44,7 @@ It does two jobs, so one instance must be used for both `build()` and `formatRep
 
 A form counts when its stats or types differ from the others of its species (Megas and other battle-only forms included). The rules are in `app/util/formRules.tsx`, applied in `formatReponse`:
 
-- `DUPLICATE_FORMS` merges forms with the same stats and types (Gigantamax, Koraidon's ride modes...). It is a fixed list, checked against the recorded data, so that requests stay small. With a generation filter, those in `DUPLICATES_OF_OLDER_FORMS` are dropped even when their main form isn't in the results.
+- `DUPLICATE_FORMS` merges forms with the same stats and types (Gigantamax, Koraidon's ride modes...) into one cell (`groupDuplicates`), named after all of them ("A / B", main form first), and each name is kept in `formNames`. It is a fixed list, checked against the recorded data, so that requests stay small. With a generation filter, those in `DUPLICATES_OF_OLDER_FORMS` are dropped even when their main form isn't in the results.
 - `NOT_EVOLVING_POKEMON_IDS` are final although their species evolves through another form. Megas are always final.
 - `EXCLUDED_POKEMON_IDS` are never counted.
 - `TYPED_FORM_POKEMON_IDS` (Arceus, Silvally) count once per type. Their types are on the forms, so `withType` always requests them and `formatReponse` keeps the matching ones.
@@ -55,7 +55,7 @@ Other Pokémon with several forms use one form: not battle-only, then default, t
 
 ### Quiz
 
-`formatReponse` returns `Answer`s sorted by name (French alphabetical order, accents ignored), which `app/components/Quiz.tsx` hides until the player types their names. `findMatches` in `app/util/quiz.tsx` decides what a typed name finds: a species name finds all its forms, a full form name only that one, ignoring accents, capitals, spaces and punctuation. Two hint buttons fill the empty cells: the Pokédex number (`speciesId`, so forms share it), and `formatLetterHint`, in two steps: blanks only, then the first letter, or, when found answers surround it in the list, the letters it shares with the closer of the two (`countHintLetters`, never the last letter).
+`formatReponse` returns `Answer`s sorted by name (French alphabetical order, accents ignored), which `app/components/Quiz.tsx` hides until the player types their names. `findMatches` in `app/util/quiz.tsx` decides what a typed name finds: a species name finds all its forms, a full form name only that one (any name of a merged cell finds it), ignoring accents, capitals, spaces and punctuation. Two hint buttons fill the empty cells: the Pokédex number (`speciesId`, so forms share it), and `formatLetterHint`, in two steps: blanks only, then the first letter, or, when found answers surround it in the list, the letters it shares with the closer of the two (`countHintLetters`, never the last letter).
 
 ### Adding a criterion
 

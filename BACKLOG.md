@@ -60,6 +60,9 @@ Ranked, most useful first.
 
 ## Quiz
 
+- [ ] Merged cells list every form: Pikachu's cell has 16 names. Check the look, and the letter hint on such long names.
+- [ ] Viskuse mâle / femelle aren't in the recorded data: check on a real search that they are merged (else they already are 2 cells).
+
 - [ ] "Nidoran" finds both Nidoran♀ and Nidoran♂: `normalizeName` drops ♀ and ♂.
 - [ ] An answer with no French or English name can never be found, so that quiz can't be won.
 

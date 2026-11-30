@@ -16,6 +16,11 @@ const NO_HINTS: Hints = { numbers: false, letters: 0 };
 const LETTER_BUTTON_LABELS = ["Indice : longueur", "Indice : 1re lettre", "Indice : 1re lettre"];
 
 
+/** Name the letter hint shows: the first one of a merged cell, so that its last letter stays hidden. */
+function findHintName({ name, formNames }: Answer): string {
+    return formNames?.[0] ?? name;
+}
+
 function formatNumber({ speciesId }: Answer): string {
     return `#${String(speciesId).padStart(3, "0")}`;
 }
@@ -28,13 +33,13 @@ const CELL_STYLE ={ border: "1px solid var(--mantine-color-gray-6)", display: "f
  */
 export const AnswerTable = memo(function AnswerTable({ answers, found, revealed, hints = NO_HINTS }: TableProps) {
     // The letters of each name, prepared once per list rather than on each found answer.
-    const letterKeys = useMemo(() => answers.map(({ name }) => findLetterKeys(name)), [answers])
+    const letterKeys = useMemo(() => answers.map(answer => findLetterKeys(findHintName(answer))), [answers])
     const hintLetters = revealed ? [] : countHintLetters(letterKeys, found, hints.letters)
 
     function renderHint(answer: Answer, index: number) {
         const parts = [
             hints.numbers && formatNumber(answer),
-            hints.letters > 0 && formatLetterHint(answer.name, hintLetters[index]),
+            hints.letters > 0 && formatLetterHint(findHintName(answer), hintLetters[index]),
         ].filter(Boolean)
         return parts.length > 0 && (
             // Keeps the spaces of the letter hint.

@@ -200,6 +200,30 @@ test("whenRenderAnswerTableWithHints_thenShowsNumberAndLettersOfMissingAnswers",
   assert.match(html, /D _ _ _ _ _ _ _ _/);
 });
 
+test("whenFindMatchesWithOneFormNameOfMergedAnswer_thenFindsIt", () => {
+  // Given
+  const answers = [{ ...anAnswer("Koraidon Forme Finale / Koraidon Forme Limitée", "Koraidon"), formNames: ["Koraidon Forme Finale", "Koraidon Forme Limitée"] }];
+
+  // When
+  const matches = ["koraidon forme limitee", "Koraidon Forme Finale", "Koraidon"].map(typed => findMatches(answers, typed));
+
+  // Then
+  assert.deepEqual(matches, [[0], [0], [0]]);
+});
+
+test("whenRenderAnswerTableWithLetterLevel2_thenHintsOnlyFirstNameOfMergedAnswer", () => {
+  // Given
+  const pikachu = { ...anAnswer("Pikachu / Pikachu Rockeur", "Pikachu"), formNames: ["Pikachu", "Pikachu Rockeur"] };
+  const answers = [anAnswer("Pichu"), pikachu, anAnswer("Pikachu Partenaire", "Pikachu")];
+  const hints = { numbers: false, letters: 2 };
+
+  // When
+  const html = render(createElement(AnswerTable, { answers, found: new Set([0, 2]), revealed: false, hints }));
+
+  // Then
+  assert.match(html, />P i k a c h _</);
+});
+
 test("whenRenderAnswerTableWithNumberHint_thenShowsNumberOfFoundAnswers", () => {
   // Given
   const answers = [anAnswer("Salamèche", "Salamèche", 4)];

@@ -26,6 +26,7 @@ function battleKey(pokemon) {
 function respond(builder, pokemon) {
   const complete = pokemon.map(p => ({
     ...p,
+    // Defaults first: a test's own chain replaces the empty one.
     pokemonspecy: { evolutionchain: null, pokemonspeciesnames: [{ language_id: FRENCH, name: `Espèce ${p.pokemonspecy.id}` }], ...p.pokemonspecy },
   }));
   return findNames(builder, aResponse(...complete), FRENCH, TYPE_NAMES);
@@ -65,13 +66,15 @@ test("whenFormatReponse_thenCountsFormsWithOwnStatsOrTypes", () => {
   const charizard = respond(new PokemonQueryBuilder(), ofSpecies(6));
 
   // Then
-  assert.deepEqual(koraidon, ["Koraidon Forme Finale"]);
+  assert.deepEqual(koraidon, [
+    "Koraidon Forme Finale / Koraidon Forme Limitée / Koraidon Forme de Course / Koraidon Forme de Nage / Koraidon Forme de Vol",
+  ]);
   assert.deepEqual(new Set(zygarde), new Set(["Zygarde Forme 50 %", "Zygarde Forme 10 %", "Zygarde Forme Parfaite", "Méga-Zygarde"]));
   assert.equal(zygarde.length, 4);
-  assert.deepEqual(charizard, ["Espèce 6", "Méga-Dracaufeu X", "Méga-Dracaufeu Y"]);
+  assert.deepEqual(charizard, ["Espèce 6 / Dracaufeu Gigamax", "Méga-Dracaufeu X", "Méga-Dracaufeu Y"]);
 });
 
-test("whenFormatReponseWithOnlyDuplicates_thenCountsThemOnce", () => {
+test("whenFormatReponseWithOnlyDuplicates_thenCountsThemOnceWithAllNames", () => {
   // Given
   const onlyDuplicates = byId(10264, 10265);
 
@@ -79,10 +82,10 @@ test("whenFormatReponseWithOnlyDuplicates_thenCountsThemOnce", () => {
   const names = respond(new PokemonQueryBuilder(), onlyDuplicates);
 
   // Then
-  assert.deepEqual(names, ["Koraidon Forme Limitée"]);
+  assert.deepEqual(names, ["Koraidon Forme Limitée / Koraidon Forme de Course"]);
 });
 
-test("whenFormatReponseWithDuplicateBeforeItsMainForm_thenKeepsMainForm", () => {
+test("whenFormatReponseWithDuplicateBeforeItsMainForm_thenNamesMainFormFirst", () => {
   // Given
   const reversed = byId(1007, 10264).reverse();
 
@@ -90,7 +93,37 @@ test("whenFormatReponseWithDuplicateBeforeItsMainForm_thenKeepsMainForm", () => 
   const names = respond(new PokemonQueryBuilder(), reversed);
 
   // Then
-  assert.deepEqual(names, ["Koraidon Forme Finale"]);
+  assert.deepEqual(names, ["Koraidon Forme Finale / Koraidon Forme Limitée"]);
+});
+
+// Sets the species name, and an empty chain when there is none.
+function withSpeciesName(pokemon, name) {
+  return pokemon.map(p => ({
+    ...p, pokemonspecy: { evolutionchain: null, ...p.pokemonspecy, pokemonspeciesnames: [{ language_id: FRENCH, name }] },
+  }));
+}
+
+test("whenFormatReponseWithDuplicates_thenAcceptsEachFormName", () => {
+  // Given
+  const koraidon = withSpeciesName(byId(1007, 10264), "Koraidon");
+
+  // When
+  const [answer] = new PokemonQueryBuilder().formatReponse(aResponse(...koraidon), FRENCH);
+
+  // Then
+  assert.deepEqual(answer.formNames, ["Koraidon Forme Finale", "Koraidon Forme Limitée"]);
+});
+
+test("whenFormatReponseWithFormOutsideDuplicates_thenHasNoFormNames", () => {
+  // Given
+  const megaCharizardX = withSpeciesName(byId(10034), "Dracaufeu");
+
+  // When
+  const answers = new PokemonQueryBuilder().formatReponse(aResponse(...megaCharizardX), FRENCH);
+
+  // Then
+  assert.equal(Object.values(DUPLICATE_FORMS).flat().includes(10034) || 10034 in DUPLICATE_FORMS, false);
+  assert.deepEqual(answers.map(({ formNames }) => formNames), [undefined]);
 });
 
 test("whenFormatReponseWithGeneration_thenIgnoresDuplicatesOfOlderForms", () => {
