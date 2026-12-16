@@ -6,7 +6,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import GameTabs from "../app/components/GameTabs.tsx";
 import GuessGame from "../app/components/GuessGame.tsx";
 
-const PROPS = { abilities: [], types: [], moves: [], shapes: [], eggGroups: [], habitats: [], colors: [] };
+const PROPS = {
+  abilities: [], types: [], moves: [], shapes: [], eggGroups: [], habitats: [], colors: [],
+  species: [{ id: "133", name: "Évoli" }],
+};
 
 function render(component) {
   return renderToStaticMarkup(createElement(MantineProvider, null, createElement(component, PROPS)));
@@ -31,5 +34,5 @@ test("whenRenderGuessGame_thenShowsOnlyNewGameButton", () => {
 
   // Then
   assert.match(html, /Nouvelle partie/);
-  assert.doesNotMatch(html, /Proposer|Abandonner|data-summary/);
+  assert.doesNotMatch(html, /Nom du Pokémon|Abandonner|data-summary/);
 });

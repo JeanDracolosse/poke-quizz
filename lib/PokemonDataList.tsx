@@ -36,6 +36,19 @@ function readDescriptions(name: string, idColumn: string, language_id: number): 
   return new Map([...pick(ENGLISH_ID), ...pick(language_id.toString())]);
 }
 
+// Alphabetical, with accented letters among the plain ones (É with E).
+const NAME_ORDER = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
+
+/** Name of each species, in the language or else in English, in alphabetical order. */
+export function getSpecies(language_id: number): { id: string, name: string }[] {
+  const rows = readCsv("pokemon_species_names.csv");
+  const pick = (languageId: string) => rows
+    .filter(row => row.local_language_id === languageId)
+    .map(row => [row.pokemon_species_id, row.name] as const);
+  const names = new Map([...pick(ENGLISH_ID), ...pick(language_id.toString())]);
+  return [...names].map(([id, name]) => ({ id, name })).sort((a, b) => NAME_ORDER.compare(a.name, b.name));
+}
+
 export function getAbilities(language_id: number) {
   const descriptions = readDescriptions("ability_flavor_text.csv", "ability_id", language_id);
 

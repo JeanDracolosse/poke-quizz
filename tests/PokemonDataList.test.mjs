@@ -1,8 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getAbilities, getMoves, getTypes } from "../lib/PokemonDataList.tsx";
+import { getAbilities, getMoves, getSpecies, getTypes } from "../lib/PokemonDataList.tsx";
 
 const FRENCH = 5;
+
+test("whenGetSpecies_thenListsEveryFrenchNameOnce", () => {
+  // Given
+
+  // When
+  const species = getSpecies(FRENCH);
+
+  // Then
+  assert.equal(species.length, 1025);
+  assert.equal(new Set(species.map(({ id }) => id)).size, 1025);
+  assert.equal(species.find(({ id }) => id === "1").name, "Bulbizarre");
+  assert.equal(species.find(({ id }) => id === "133").name, "Évoli");
+});
+
+test("whenGetSpecies_thenSortsAccentsAmongPlainLetters", () => {
+  // Given
+  const names = getSpecies(FRENCH).map(({ name }) => name);
+
+  // When
+  const evoli = names.indexOf("Évoli");
+
+  // Then
+  // Between the last D and the first F, not after Z.
+  const lastD = names.findLastIndex(name => name.startsWith("D"));
+  const firstF = names.findIndex(name => name.startsWith("F"));
+  assert.ok(lastD < evoli && evoli < firstF, `${lastD} ${evoli} ${firstF}`);
+});
 
 test("whenGetMoves_thenAddsStatsAndFrenchDescription", () => {
   // Given

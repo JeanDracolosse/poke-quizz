@@ -70,10 +70,10 @@ Ranked, most useful first.
 ## Guessing game
 
 - [ ] Playing it (new game, wrong guess, win, give up, switching tabs): the rules are tested, the clicks are not.
-- [ ] A guess that isn't a Pokémon name (a typo) still costs a clue: there is no list of all names to check it against.
+- [x] A typo cost a clue. Guesses are now picked in a list of the species, and any form of the species wins.
+- [ ] The species list (1025 names, 50 shown at once) and its search: check by hand that it stays smooth.
 - [ ] Moves have no limit: a Pokémon can give hundreds of clues, mostly moves. Cap the moves, or draw them last?
 - [ ] The summary orders chips by criterion, so the new clue isn't always last: highlight it?
-- [ ] An Arceus or Silvally form is found by "Arceus" alone, like the quiz: check that this feels right.
 
 ## Cleanup
 

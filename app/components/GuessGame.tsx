@@ -1,14 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Badge, Button, Flex, Group, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Badge, Button, Flex, Group, Select, Stack, Text, Title } from "@mantine/core";
 import { LANG_ID } from "../Constants";
 import { type Clue, revealClues } from "../util/criteria";
-import { buildCriteriaData, type OptionProps } from "../util/criteriaData";
+import { buildCriteriaData, type Option, type OptionProps } from "../util/criteriaData";
 import { isRightGuess } from "../util/guess";
 import type { Answer } from "../util/quiz";
 import { drawCluesFromPokemon, RandomPokemonQueue } from "../util/randomPokemon";
+import { filterOptions } from "./CriteriaOptions";
 import CriteriaSummary from "./CriteriaSummary";
+
+export type GuessProps = OptionProps & {
+    /** Every species the player can choose from. */
+    species: Option[];
+};
+
+// Options shown at once in the species list, so that it stays smooth.
+const SPECIES_LIMIT = 50;
 
 /** A hidden Pokémon and its clues, in the order they are shown. */
 type Game = { clues: Clue[], answer: Answer };
@@ -22,12 +31,18 @@ function formatClueCount(count: number): string {
     return `${count} critère${count > 1 ? "s" : ""}`;
 }
 
-/** Guessing game: a hidden Pokémon, one clue more after each wrong guess. */
-export default function GuessGame(props: OptionProps) {
+/** The species name, followed by the form name when it differs, such as "Raichu (Raichu d'Alola)". */
+function formatAnswer({ name, speciesName }: Answer): string {
+    return name === speciesName ? name : `${speciesName} (${name})`;
+}
+
+/** Guessing game: a hidden Pokémon, one clue more after each wrong guess. Guesses are species. */
+export default function GuessGame({ species, ...props }: GuessProps) {
     const [game, setGame] = useState<Game | null>(null);
     const [shown, setShown] = useState(1);
+    // Species ids, in the order they were guessed.
     const [wrongGuesses, setWrongGuesses] = useState<string[]>([]);
-    const [typed, setTyped] = useState("");
+    const [search, setSearch] = useState("");
     const [status, setStatus] = useState<Status>("playing");
     const [isLoading, setIsLoading] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
@@ -35,6 +50,10 @@ export default function GuessGame(props: OptionProps) {
     const data = buildCriteriaData(props)
     const isPlaying = game !== null && status === "playing"
     const hasMoreClues = game !== null && shown < game.clues.length
+    const speciesNames = new Map(species.map(({ id, name }) => [id, name]))
+    const speciesData = species
+        .filter(({ id }) => !wrongGuesses.includes(id))
+        .map(({ id, name }) => ({ value: id, label: name }))
 
     async function handleNewGame() {
         setLoadFailed(false)
@@ -44,7 +63,7 @@ export default function GuessGame(props: OptionProps) {
             setGame(drawCluesFromPokemon(await randomPokemon.next(), Math.random, LANG_ID, typeNames))
             setShown(1)
             setWrongGuesses([])
-            setTyped("")
+            setSearch("")
             setStatus("playing")
         } catch (error) {
             console.error(error)
@@ -54,17 +73,17 @@ export default function GuessGame(props: OptionProps) {
         }
     }
 
-    function handleGuess() {
-        if (!game || typed.trim() === "") {
+    function handleGuess(speciesId: string | null) {
+        if (!game || speciesId === null) {
             return
         }
-        if (isRightGuess(game.answer, typed)) {
+        if (isRightGuess(game.answer, speciesId)) {
             setStatus("won")
         } else {
-            setWrongGuesses([...wrongGuesses, typed.trim()])
+            setWrongGuesses([...wrongGuesses, speciesId])
             setShown(Math.min(shown + 1, game.clues.length))
         }
-        setTyped("")
+        setSearch("")
     }
 
     return (
@@ -91,38 +110,39 @@ export default function GuessGame(props: OptionProps) {
                     </Stack>
 
                     {isPlaying && (
-                        <form onSubmit={event => {
-                            event.preventDefault()
-                            handleGuess()
-                        }}>
-                            <Flex gap="md" align="flex-end" wrap="wrap">
-                                <TextInput
-                                    label="Nom du Pokémon"
-                                    placeholder="Tapez un nom"
-                                    value={typed}
-                                    onChange={event => setTyped(event.currentTarget.value)}
-                                    autoComplete="off"
-                                    spellCheck={false}
-                                    autoFocus />
-                                <Button type="submit" disabled={typed.trim() === ""}>Proposer</Button>
-                            </Flex>
-                        </form>
+                        // Choosing a species guesses it at once.
+                        <Select
+                            label="Nom du Pokémon"
+                            placeholder="Choisissez un Pokémon"
+                            data={speciesData}
+                            value={null}
+                            onChange={handleGuess}
+                            searchable
+                            searchValue={search}
+                            onSearchChange={setSearch}
+                            filter={filterOptions}
+                            limit={SPECIES_LIMIT}
+                            nothingFoundMessage="Aucun résultat"
+                            maw={320}
+                            // Focused to type at once, but the list opens only on a click or when typing.
+                            autoFocus
+                            openOnFocus={false} />
                     )}
 
                     {status === "won" && (
                         <Title order={3} role="status">
-                            {`Bravo ! C'est bien ${game.answer.name}, trouvé avec ${formatClueCount(shown)}.`}
+                            {`Bravo ! C'est bien ${formatAnswer(game.answer)}, trouvé avec ${formatClueCount(shown)}.`}
                         </Title>
                     )}
                     {status === "lost" && (
-                        <Title order={3} role="status" c="red">{`C'était ${game.answer.name}.`}</Title>
+                        <Title order={3} role="status" c="red">{`C'était ${formatAnswer(game.answer)}.`}</Title>
                     )}
 
                     {wrongGuesses.length > 0 && (
                         <Group gap="xs">
                             <Text size="sm" c="dimmed">Propositions :</Text>
-                            {wrongGuesses.map((guess, index) => (
-                                <Badge key={index} color="red" variant="light" tt="none">{guess}</Badge>
+                            {wrongGuesses.map(id => (
+                                <Badge key={id} color="red" variant="light" tt="none">{speciesNames.get(id) ?? id}</Badge>
                             ))}
                         </Group>
                     )}

@@ -1,12 +1,11 @@
 "use client";
 
 import { Tabs } from "@mantine/core";
-import type { OptionProps } from "../util/criteriaData";
 import CriteriaSelects from "./CriteriaSelects";
-import GuessGame from "./GuessGame";
+import GuessGame, { type GuessProps } from "./GuessGame";
 
 /** The two game modes. Each keeps its state when the other tab is open. */
-export default function GameTabs(props: OptionProps) {
+export default function GameTabs({ species, ...props }: GuessProps) {
     return (
         <Tabs defaultValue="quiz">
             <Tabs.List className="mb-8">
@@ -17,7 +16,7 @@ export default function GameTabs(props: OptionProps) {
                 <CriteriaSelects {...props} />
             </Tabs.Panel>
             <Tabs.Panel value="guess">
-                <GuessGame {...props} />
+                <GuessGame species={species} {...props} />
             </Tabs.Panel>
         </Tabs>
     );
