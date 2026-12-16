@@ -31,6 +31,12 @@ Data comes from two places, joined by PokeAPI ids:
 
 "Au hasard" draws criteria from a random Pokémon, then searches at once, so the results are never empty. `RandomPokemonQueue` fetches 10 Pokémon per request (random ids in fixed ranges, `DRAWABLE_IDS`, without excluded and duplicate forms) and serves the next draws without a request. `describePokemon` works out the Pokémon's values with the same helpers as `matches` (exported from the builder), so it always matches its own draw; `drawFromPokemon` keeps the evolution method consistent with a drawn level.
 
+### Game modes
+
+`app/page.tsx` renders `app/components/GameTabs.tsx`: a "Quiz" tab (`CriteriaSelects`) and a "Devine le Pokémon" tab (`app/components/GuessGame.tsx`). Both build their select options with `buildCriteriaData` (`app/util/criteriaData.tsx`) and show criteria with `CriteriaSummary` (chips can't be removed without `onRemove`).
+
+The guessing game hides a random Pokémon and shows one clue; each wrong guess shows one more, with no limit, until the player wins or gives up. `drawCluesFromPokemon` (`randomPokemon.tsx`) draws every clue of the Pokémon in order (`drawClues` in `criteria.tsx`, which `drawCriteria` adds up), so that the first clues always match it, and returns its `Answer` (`toAnswer`, shared with `formatReponse`). `revealClues` adds up the shown clues. A guess is right when `isRightGuess` (`app/util/guess.tsx`, same rule as `findMatches`) accepts it: the species name or the form name.
+
 `app/util/PokemonDataList.tsx` is an unused GraphQL version of the CSV loaders. The live one is `lib/PokemonDataList.tsx`.
 
 ### PokemonQueryBuilder (`app/util/PokemonQueryBuilder.tsx`)

@@ -40,7 +40,7 @@ export type Pokemon = {
 type Range = { min?: number; max?: number; };
 
 /** A counted form. Only the forms of Arceus and Silvally have a type id. */
-type Entry = { pokemon: Pokemon; form: PokemonForm; typeId?: number; };
+export type Entry = { pokemon: Pokemon; form: PokemonForm; typeId?: number; };
 
 // PokeAPI has no generation rows for the forms of this generation, nor for Gigantamax and some Alcremie forms.
 const GENERATION_WITHOUT_ROWS = 9;
@@ -142,6 +142,27 @@ function findEntryName({ pokemon, form, typeId }: Entry, languageId: number, typ
     const speciesName = findSpeciesName(pokemon, languageId);
     const typeName = typeId !== undefined && typeNames[typeId];
     return speciesName && typeName ? `${speciesName} ${typeName}` : speciesName;
+}
+
+/**
+ * Cell of the quiz for forms merged together, or for a single form.
+ *
+ * @param group - The forms, main form first.
+ * @param languageId - Language of the names, English when a name is missing.
+ * @param typeNames - Name of each type id, for the typed forms of Arceus and Silvally.
+ */
+export function toAnswer(group: Entry[], languageId: number, typeNames: Record<string, string> = {}): Answer {
+    const [{ pokemon }] = group;
+    const nameOf = (entry: Entry) => findEntryName(entry, languageId, typeNames)
+        ?? findEntryName(entry, FALLBACK_LANG_ID, typeNames)
+        ?? "";
+    const names = [...new Set(group.map(nameOf))];
+    return {
+        name: names.join(" / "),
+        speciesName: findSpeciesName(pokemon, languageId) ?? findSpeciesName(pokemon, FALLBACK_LANG_ID) ?? "",
+        speciesId: pokemon.pokemonspecy.id,
+        ...(names.length > 1 && { formNames: names }),
+    };
 }
 
 const LANGUAGES = `(where: { language_id: { _in: [${LANG_ID}, ${FALLBACK_LANG_ID}] } })`;
@@ -431,23 +452,8 @@ class PokemonQueryBuilder {
             .flatMap(findEntries)
             .filter(entry => this.matches(entry))
 
-        const nameOf = (entry: Entry) => findEntryName(entry, languageId, typeNames)
-            ?? findEntryName(entry, FALLBACK_LANG_ID, typeNames)
-            ?? ""
-
         return this.groupDuplicates(entries)
-            .map(group => {
-                const [{ pokemon }] = group
-                const names = [...new Set(group.map(nameOf))]
-                return {
-                    name: names.join(" / "),
-                    speciesName: findSpeciesName(pokemon, languageId)
-                        ?? findSpeciesName(pokemon, FALLBACK_LANG_ID)
-                        ?? "",
-                    speciesId: pokemon.pokemonspecy.id,
-                    ...(names.length > 1 && { formNames: names }),
-                }
-            })
+            .map(group => toAnswer(group, languageId, typeNames))
             .toSorted((a, b) => NAME_ORDER.compare(a.name, b.name))
     }
 }

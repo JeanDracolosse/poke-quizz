@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NO_CRITERIA } from "../app/util/criteria.tsx";
+import { NO_CRITERIA, revealClues } from "../app/util/criteria.tsx";
 import { toQueryBuilder } from "../app/util/criteriaQuery.tsx";
 import { DUPLICATE_FORMS, EXCLUDED_POKEMON_IDS } from "../app/util/formRules.tsx";
 import {
-  BATCH_SIZE, describePokemon, DRAWABLE_IDS, drawFromPokemon, drawPokemonIds, RandomPokemonQueue,
+  BATCH_SIZE, describePokemon, DRAWABLE_IDS, drawCluesFromPokemon, drawFromPokemon, drawPokemonIds, RandomPokemonQueue,
 } from "../app/util/randomPokemon.tsx";
 import { anEvolution, aRandomPokemon, aResponse, FRENCH, readFixture } from "./helpers.mjs";
 
@@ -130,6 +130,67 @@ test("whenDrawFromRecordedPokemon_thenEachMatchesItsDraw", () => {
       const builder = toQueryBuilder(criteria);
       const ids = builder.formatReponse(aResponse(pokemon), FRENCH).map(({ speciesId }) => speciesId);
       // Arceus counts once per type, so it can be there several times.
+      assert.ok(ids.includes(pokemon.pokemonspecy.id), `${pokemon.id} ${JSON.stringify(criteria)}`);
+    }
+  }
+});
+
+test("whenDescribeTypedFormPokemon_thenReturnsTheDrawnForm", () => {
+  // Given
+  const arceus = readFixture("random").pokemon.find(({ id }) => id === 493);
+
+  for (let i = 0; i < 50; i++) {
+    // When
+    const { values, entry } = describePokemon(arceus);
+
+    // Then
+    assert.deepEqual(values.type, [String(entry.typeId)]);
+  }
+});
+
+test("whenDrawCluesFromPokemon_thenPokemonMatchesEachStep", () => {
+  // Given
+  const pokemon = aRandomPokemon({
+    id: 2, chain: CHAIN, speciesNames: [{ language_id: FRENCH, name: "Herbizarre" }],
+  });
+
+  for (let i = 0; i < 100; i++) {
+    // When
+    const { clues } = drawCluesFromPokemon(pokemon);
+
+    // Then
+    for (let shown = 1; shown <= clues.length; shown++) {
+      const criteria = revealClues(clues, shown);
+      const names = toQueryBuilder(criteria).formatReponse(aResponse(pokemon), FRENCH).map(({ name }) => name);
+      assert.deepEqual(names, ["Herbizarre"], JSON.stringify(criteria));
+    }
+  }
+});
+
+test("whenDrawCluesFromPokemon_thenReturnsItsAnswer", () => {
+  // Given
+  const pokemon = aRandomPokemon({ id: 2, speciesNames: [{ language_id: FRENCH, name: "Herbizarre" }] });
+
+  // When
+  const { answer } = drawCluesFromPokemon(pokemon, Math.random, FRENCH);
+
+  // Then
+  assert.deepEqual(answer, { name: "Herbizarre", speciesName: "Herbizarre", speciesId: 2 });
+});
+
+test("whenDrawCluesFromRecordedPokemon_thenEachMatchesItsFirstSteps", () => {
+  // Given
+  const { pokemon: recorded } = readFixture("random");
+
+  for (const pokemon of recorded) {
+    // When
+    const { clues } = drawCluesFromPokemon(pokemon);
+
+    // Then
+    // Moves can give hundreds of steps: the first ones and the last are enough.
+    for (const shown of [1, 2, 3, 5, 8, 13, clues.length]) {
+      const criteria = revealClues(clues, Math.min(shown, clues.length));
+      const ids = toQueryBuilder(criteria).formatReponse(aResponse(pokemon), FRENCH).map(({ speciesId }) => speciesId);
       assert.ok(ids.includes(pokemon.pokemonspecy.id), `${pokemon.id} ${JSON.stringify(criteria)}`);
     }
   }

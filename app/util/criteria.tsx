@@ -247,14 +247,81 @@ function drawRangeAround(value: number, { min, max }: Limits, random: () => numb
 /** Value of each range criterion for one Pokémon. */
 export type RangeValues = Partial<Record<RangeCriterion, number>>;
 
+/** One drawn value, or the [min, max] of a range. */
+export type Clue = { criterion: Criterion; values: string[]; };
+
+/** Adds a clue to criteria: a range replaces its bounds, another value is added to the others. */
+function addClue(criteria: Criteria, { criterion, values }: Clue): Criteria {
+    return { ...criteria, [criterion]: isRange(criterion) ? values : [...criteria[criterion], ...values] };
+}
+
 /**
- * Draws random criteria. A criterion that accepts several values can be drawn several times.
+ * Criteria of the first clues.
+ *
+ * @param clues - Clues, in the order they were drawn.
+ * @param shown - Number of clues to add up.
+ */
+export function revealClues(clues: Clue[], shown: number): Criteria {
+    return clues.slice(0, shown).reduce(addClue, { ...NO_CRITERIA });
+}
+
+/**
+ * Draws random criteria, one clue at a time. A criterion that accepts several values can be drawn several times.
  * Ranges get random bounds, around their value when ranges are given. Other criteria without values are never drawn.
  *
- * @param count - Number of values to draw, fewer if there aren't enough.
+ * @param count - Number of clues to draw, fewer if there aren't enough. Infinity draws them all.
  * @param values - Possible values of each criterion.
  * @param random - Random number generator, from 0 to 1 excluded.
  * @param ranges - Values that the drawn ranges must contain. When given, ranges without a value are never drawn.
+ * @returns The clues, in the order they were drawn.
+ */
+export function drawClues(
+    count: number,
+    values: Criteria,
+    random: () => number = Math.random,
+    ranges?: RangeValues,
+): Clue[] {
+    const pick = <T,>(items: T[]) => items[Math.floor(random() * items.length)];
+    const clues: Clue[] = [];
+    let drawn: Criteria = { ...NO_CRITERIA };
+    // Ranges whose value leaves no bound to draw.
+    const skipped = new Set<Criterion>();
+
+    while (clues.length < count) {
+        const findRemaining = (criterion: Criterion) => values[criterion]
+            .filter(value => !drawn[criterion].includes(value) && !conflicts(criterion, value, drawn));
+        const isAvailable = (criterion: Criterion) => isRange(criterion)
+            ? drawn[criterion].length === 0 && !skipped.has(criterion)
+                && (ranges === undefined || ranges[criterion] !== undefined)
+            : drawn[criterion].length < MAX_VALUES[criterion] && findRemaining(criterion).length > 0;
+        const available = CRITERIA.filter(isAvailable);
+        if (available.length === 0) {
+            break;
+        }
+        const criterion = pick(available);
+        const rangeValue = isRange(criterion) ? ranges?.[criterion] : undefined;
+        const clue = {
+            criterion,
+            values: !isRange(criterion)
+                ? [pick(findRemaining(criterion))]
+                : rangeValue === undefined
+                    ? drawRange(RANGE_LIMITS[criterion], random)
+                    : drawRangeAround(rangeValue, RANGE_LIMITS[criterion], random),
+        };
+        if (clue.values.length === 0) {
+            skipped.add(criterion);
+            continue;
+        }
+        clues.push(clue);
+        drawn = addClue(drawn, clue);
+    }
+
+    return clues;
+}
+
+/**
+ * Draws random criteria, as `drawClues` does, all at once.
+ *
  * @returns The drawn criteria.
  */
 export function drawCriteria(
@@ -263,27 +330,6 @@ export function drawCriteria(
     random: () => number = Math.random,
     ranges?: RangeValues,
 ): Criteria {
-    const pick = <T,>(items: T[]) => items[Math.floor(random() * items.length)];
-    const drawn: Criteria = { ...NO_CRITERIA };
-
-    for (let i = 0; i < count; i++) {
-        const findRemaining = (criterion: Criterion) => values[criterion]
-            .filter(value => !drawn[criterion].includes(value) && !conflicts(criterion, value, drawn));
-        const isAvailable = (criterion: Criterion) => isRange(criterion)
-            ? drawn[criterion].length === 0 && (ranges === undefined || ranges[criterion] !== undefined)
-            : drawn[criterion].length < MAX_VALUES[criterion] && findRemaining(criterion).length > 0;
-        const available = CRITERIA.filter(isAvailable);
-        if (available.length === 0) {
-            break;
-        }
-        const criterion = pick(available);
-        const rangeValue = isRange(criterion) ? ranges?.[criterion] : undefined;
-        drawn[criterion] = !isRange(criterion)
-            ? [...drawn[criterion], pick(findRemaining(criterion))]
-            : rangeValue === undefined
-                ? drawRange(RANGE_LIMITS[criterion], random)
-                : drawRangeAround(rangeValue, RANGE_LIMITS[criterion], random);
-    }
-
-    return drawn;
+    const clues = drawClues(count, values, random, ranges);
+    return revealClues(clues, clues.length);
 }

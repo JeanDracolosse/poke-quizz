@@ -53,23 +53,25 @@ type ChipProps = {
     label: string;
     value: string;
     icon?: React.ReactNode;
-    onRemove: () => void;
+    onRemove?: () => void;
     disabled?: boolean;
 };
 
-/** A chosen criterion in the summary. Clicking it removes the criterion. */
+/** A chosen criterion in the summary. Clicking it removes the criterion, when it can be removed. */
 export const CriterionChip = forwardRef<HTMLButtonElement, ChipProps>(function CriterionChip(
     { label, value, icon, onRemove, disabled, ...others }, ref,
 ) {
+    const removable = onRemove !== undefined
     return (
         <Badge
             {...others}
             ref={ref}
-            component="button"
-            type="button"
+            // Typed as a button for the ref: a span takes the same props.
+            component={(removable ? "button" : "span") as "button"}
+            type={removable ? "button" : undefined}
             onClick={onRemove}
-            disabled={disabled}
-            aria-label={`Retirer ${label} : ${value}`}
+            disabled={removable && disabled}
+            aria-label={removable ? `Retirer ${label} : ${value}` : undefined}
             variant="light"
             size="lg"
             radius="sm"
@@ -77,8 +79,8 @@ export const CriterionChip = forwardRef<HTMLButtonElement, ChipProps>(function C
             h="auto"
             py={4}
             leftSection={icon}
-            rightSection={<Text span inherit c="dimmed" aria-hidden>×</Text>}
-            style={{ cursor: disabled ? "default" : "pointer" }}
+            rightSection={removable && <Text span inherit c="dimmed" aria-hidden>×</Text>}
+            style={{ cursor: removable && !disabled ? "pointer" : "default" }}
             styles={{ label: { whiteSpace: "normal" } }}>
             <Text span inherit c="dimmed" fw="normal">{label}</Text>{" "}
             <Text span inherit fw={700}>{value}</Text>

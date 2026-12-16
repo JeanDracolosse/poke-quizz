@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import {
-  drawCriteria, isLearnable, MAX_VALUES, NO_CRITERIA, RANGE_CRITERIA, RANGE_LIMITS, STAT_IDS, summarizeCriteria, toRange,
+  drawClues, drawCriteria, isLearnable, MAX_VALUES, NO_CRITERIA, RANGE_CRITERIA, RANGE_LIMITS, revealClues, STAT_IDS,
+  summarizeCriteria, toRange,
 } from "../app/util/criteria.tsx";
 import { getMoves } from "../lib/PokemonDataList.tsx";
 import { ENGLISH, FRENCH } from "./helpers.mjs";
@@ -333,6 +334,70 @@ test("whenDrawCriteriaWithValueAtLowestLimit_thenDrawsOnlyAMax", () => {
 
   // Then
   assert.ok(draws.every(({ hp: [min, max] }) => min === "" && max !== ""));
+});
+
+// Random numbers that repeat for the same seed.
+function aSeededRandom(seed) {
+  let state = seed;
+  return () => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state / 2147483648;
+  };
+}
+
+test("whenDrawClues_thenGivesOneStepPerDraw", () => {
+  // Given
+  const random = aRandom(pickCriterion("type"), 0, pickCriterion("move"), 0.99, pickCriterion("type"), 0);
+
+  // When
+  const clues = drawClues(3, VALUES, random);
+
+  // Then
+  assert.deepEqual(clues, [
+    { criterion: "type", values: ["1"] },
+    { criterion: "move", values: ["4"] },
+    { criterion: "type", values: ["2"] },
+  ]);
+});
+
+test("whenRevealAllClues_thenGivesSameCriteriaAsDrawCriteria", () => {
+  // Given
+  const ranges = { hp: 80, total: 400, height: 1.2 };
+
+  for (let seed = 1; seed <= 50; seed++) {
+    // When
+    const clues = drawClues(8, VALUES, aSeededRandom(seed), ranges);
+
+    // Then
+    assert.deepEqual(revealClues(clues, clues.length), drawCriteria(8, VALUES, aSeededRandom(seed), ranges));
+  }
+});
+
+test("whenRevealClues_thenAddsUpFirstStepsOnly", () => {
+  // Given
+  const clues = [
+    { criterion: "type", values: ["1"] },
+    { criterion: "hp", values: ["50", ""] },
+    { criterion: "type", values: ["2"] },
+  ];
+
+  // When
+  const criteria = revealClues(clues, 2);
+
+  // Then
+  assert.deepEqual(criteria, { ...NO_CRITERIA, type: ["1"], hp: ["50", ""] });
+});
+
+test("whenDrawCluesWithoutLimit_thenDrawsEveryValue", () => {
+  // Given
+  const values = { ...NO_CRITERIA, type: ["1", "2"], move: ["7", "8", "9"] };
+
+  // When
+  const clues = drawClues(Infinity, values, Math.random, { hp: 80 });
+
+  // Then
+  assert.equal(clues.length, 6);
+  assert.deepEqual(revealClues(clues, clues.length).move.toSorted(), ["7", "8", "9"]);
 });
 
 test("whenDrawCriteriaWithRanges_thenSkipsRangesWithoutValue", () => {

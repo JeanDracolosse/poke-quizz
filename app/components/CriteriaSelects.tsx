@@ -2,49 +2,22 @@
 
 import { useState } from "react";
 import fetchAnswers from "../util/fetchAnswers";
-import { findEggGroupLabel } from "../util/appearance";
-import { type Criteria, type Criterion, MAX_LEVEL, NO_CRITERIA, type SelectData, summarizeCriteria } from "../util/criteria";
+import { type Criteria, NO_CRITERIA } from "../util/criteria";
+import { buildCriteriaData, type OptionProps } from "../util/criteriaData";
 import { toQueryBuilder } from "../util/criteriaQuery";
-import { EVOLUTION_METHOD_DATA } from "../util/evolutionRules";
 import { drawFromPokemon, RandomPokemonQueue } from "../util/randomPokemon";
 import CriteriaForm from "./CriteriaForm";
-import { ColorIcon, CriterionChip, OptionDetails, ShapeIcon } from "./CriteriaOptions";
+import CriteriaSummary from "./CriteriaSummary";
 import Quiz from "./Quiz";
 import type { Answer } from "../util/quiz";
-import { Alert, Button, Flex, Grid, Group, NumberInput, Paper, Stack, Text, Tooltip } from '@mantine/core';
+import { Alert, Button, Flex, Grid, Group, NumberInput, Paper } from '@mantine/core';
 
-type Option = { id: string, name: string, details?: string, description?: string };
-
-export type Props = {
-    abilities: Option[];
-    types: Option[];
-    moves: Option[];
-    shapes: Option[];
-    eggGroups: Option[];
-    habitats: Option[];
-    colors: Option[];
-};
-
-const YES = "1";
-const YES_NO_DATA: SelectData = [{ value: YES, label: "Oui" }, { value: "2", label: "Non" }];
-const EVOLUTION_STAGE_DATA = toNumberData(3);
-const GENERATION_DATA = toNumberData(9);
-const LEVEL_DATA = toNumberData(MAX_LEVEL);
-// Their chips show the details of each chosen value on hover.
-const DETAILED_CRITERIA: Criterion[] = ["move", "ability"];
 const MAX_RANDOM_CRITERIA = Object.keys(NO_CRITERIA).length;
 // Kept between draws, so that most draws need no request for the Pokémon.
 const randomPokemon = new RandomPokemonQueue();
 
-function toSelectData(options: Option[]): SelectData {
-    return options.map(({ id, name, details, description }) => ({ value: id, label: name, details, description }));
-}
-
-function toNumberData(max: number): SelectData {
-    return Array.from({ length: max }, (_, n) => (n + 1).toString()).map(value => ({ value, label: value }));
-}
-
-export default function CriteriaSelects({ abilities, types, moves, shapes, eggGroups, habitats, colors }: Props) {
+export default function CriteriaSelects(props: OptionProps) {
+    const { types } = props
     const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
     const [randomCount, setRandomCount] = useState<number | string>(2);
     // The criteria inputs show only in custom mode.
@@ -55,34 +28,7 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
 
     const hasCriteria = Object.values(criteria).some(values => values.length > 0)
 
-    // Stats have no options: the draw makes up their bounds.
-    const data: Record<Criterion, SelectData> = {
-        ...NO_CRITERIA,
-        generation: GENERATION_DATA,
-        ability: toSelectData(abilities),
-        type: toSelectData(types),
-        move: toSelectData(moves),
-        shape: toSelectData(shapes),
-        eggGroup: eggGroups.map(eggGroup => ({ value: eggGroup.id, label: findEggGroupLabel(eggGroup) })),
-        habitat: toSelectData(habitats),
-        color: toSelectData(colors),
-        evolutionStage: EVOLUTION_STAGE_DATA,
-        baby: YES_NO_DATA,
-        legendary: YES_NO_DATA,
-        mythical: YES_NO_DATA,
-        evolve: YES_NO_DATA,
-        evolutionMethod: EVOLUTION_METHOD_DATA,
-        // Typed in an input, but listed so that the draw can pick one.
-        evolutionLevel: LEVEL_DATA,
-    }
-
-    function renderChipIcon(criterion: Criterion) {
-        const [id] = criteria[criterion]
-        if (criterion === "shape") {
-            return <ShapeIcon id={id} size={20} />
-        }
-        return criterion === "color" ? <ColorIcon id={id} size={14} /> : undefined
-    }
+    const data = buildCriteriaData(props)
 
     function changeCriteria(newCriteria: Criteria) {
         setCriteria(newCriteria)
@@ -193,36 +139,11 @@ export default function CriteriaSelects({ abilities, types, moves, shapes, eggGr
 
             {hasCriteria && (
                 <Grid.Col span={12}>
-                    <Group data-summary gap="xs">
-                        {summarizeCriteria(criteria, data).map(({ criterion, label, value }) => {
-                            const chip = (
-                                <CriterionChip
-                                    key={criterion}
-                                    label={label}
-                                    value={value}
-                                    icon={renderChipIcon(criterion)}
-                                    onRemove={() => changeCriteria({ ...criteria, [criterion]: [] })}
-                                    disabled={isSearching} />
-                            )
-                            const options = DETAILED_CRITERIA.includes(criterion)
-                                ? data[criterion].filter(option => criteria[criterion].includes(option.value))
-                                : []
-                            return options.length === 0 ? chip : (
-                                <Tooltip key={criterion} multiline w={320} withArrow label={
-                                    <Stack gap="xs">
-                                        {options.map(option => (
-                                            <div key={option.value}>
-                                                <Text size="sm" fw={700}>{option.label}</Text>
-                                                <OptionDetails details={option.details} description={option.description} />
-                                            </div>
-                                        ))}
-                                    </Stack>
-                                }>
-                                    {chip}
-                                </Tooltip>
-                            )
-                        })}
-                    </Group>
+                    <CriteriaSummary
+                        criteria={criteria}
+                        data={data}
+                        onRemove={criterion => changeCriteria({ ...criteria, [criterion]: [] })}
+                        disabled={isSearching} />
                 </Grid.Col>
             )}
 

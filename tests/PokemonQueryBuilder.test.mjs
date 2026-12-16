@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import PokemonQueryBuilder from "../app/util/PokemonQueryBuilder.tsx";
+import PokemonQueryBuilder, { toAnswer } from "../app/util/PokemonQueryBuilder.tsx";
 import { USE_ITEM } from "../app/util/evolutionRules.tsx";
 import { anEvolution, aPokemon, aResponse, ENGLISH, findNames, FRENCH, readFixture } from "./helpers.mjs";
 
@@ -502,4 +502,41 @@ test("whenFormatReponseWithTotal_thenKeepsInclusiveRange", () => {
 
   // Then
   assert.deepEqual(ids, [3]);
+});
+test("whenToAnswer_thenUsesFrenchNamesOfTheForm", () => {
+  // Given
+  const pokemon = aPokemon({
+    id: 10100,
+    speciesId: 26,
+    formNames: [{ language_id: FRENCH, pokemon_name: "Raichu d'Alola" }],
+    speciesNames: [{ language_id: FRENCH, name: "Raichu" }],
+  });
+
+  // When
+  const answer = toAnswer([{ pokemon, form: pokemon.pokemonforms[0] }], FRENCH);
+
+  // Then
+  assert.deepEqual(answer, { name: "Raichu d'Alola", speciesName: "Raichu", speciesId: 26 });
+});
+
+test("whenToAnswerWithoutFrenchName_thenUsesEnglishName", () => {
+  // Given
+  const pokemon = aPokemon({ id: 1, speciesNames: [{ language_id: ENGLISH, name: "Bulbasaur" }] });
+
+  // When
+  const answer = toAnswer([{ pokemon, form: pokemon.pokemonforms[0] }], FRENCH);
+
+  // Then
+  assert.deepEqual(answer, { name: "Bulbasaur", speciesName: "Bulbasaur", speciesId: 1 });
+});
+
+test("whenToAnswerTypedForm_thenAddsTypeName", () => {
+  // Given
+  const pokemon = aPokemon({ id: 493, speciesNames: [{ language_id: FRENCH, name: "Arceus" }] });
+
+  // When
+  const answer = toAnswer([{ pokemon, form: pokemon.pokemonforms[0], typeId: 10 }], FRENCH, { 10: "Feu" });
+
+  // Then
+  assert.equal(answer.name, "Arceus Feu");
 });

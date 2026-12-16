@@ -1,8 +1,13 @@
+import { LANG_ID } from "../Constants";
 import { postQuery } from "./fetchAnswers";
 import {
-    buildFields, findEntries, findEvolutionStage, findGeneration, findNextEvolutions, findTotal, isEvolving, type Pokemon,
+    buildFields, type Entry, findEntries, findEvolutionStage, findGeneration, findNextEvolutions, findTotal, isEvolving,
+    type Pokemon, toAnswer,
 } from "./PokemonQueryBuilder";
-import { type Criteria, drawCriteria, isLearnable, MAX_LEVEL, NO_CRITERIA, type RangeValues, STAT_IDS } from "./criteria";
+import {
+    type Clue, type Criteria, drawClues, isLearnable, MAX_LEVEL, NO_CRITERIA, type RangeValues, revealClues, STAT_IDS,
+} from "./criteria";
+import type { Answer } from "./quiz";
 import { classifyEvolution } from "./evolutionRules";
 import { DUPLICATE_FORMS, EXCLUDED_POKEMON_IDS } from "./formRules";
 
@@ -98,14 +103,15 @@ export function drawPokemonIds(count: number, random: () => number = Math.random
  *
  * @param pokemon - The Pokémon, with all the fields of the random request.
  * @param random - Random number generator, to pick one of the typed forms of Arceus and Silvally.
- * @returns Its values, and the value of each range criterion.
+ * @returns Its values, the value of each range criterion, and the form they describe.
  */
 export function describePokemon(
     pokemon: RandomPokemon,
     random: () => number = Math.random,
-): { values: Criteria; ranges: RangeValues; } {
+): { values: Criteria; ranges: RangeValues; entry: Entry; } {
     const entries = findEntries(pokemon);
-    const { form, typeId } = entries[Math.floor(random() * entries.length)];
+    const entry = entries[Math.floor(random() * entries.length)];
+    const { form, typeId } = entry;
     const species = pokemon.pokemonspecy;
     const generation = findGeneration(form);
     const stage = findEvolutionStage(pokemon);
@@ -141,7 +147,34 @@ export function describePokemon(
                 .filter(level => Number(level) >= 1 && Number(level) <= MAX_LEVEL),
         },
         ranges,
+        entry,
     };
+}
+
+/**
+ * Draws clues that the Pokémon matches, at every step.
+ *
+ * @param count - Number of clues to draw, fewer if the Pokémon hasn't enough.
+ * @param pokemon - The Pokémon.
+ * @param random - Random number generator, from 0 to 1 excluded.
+ * @returns The clues, and the form they describe.
+ */
+function drawPokemonClues(count: number, pokemon: RandomPokemon, random: () => number): { clues: Clue[]; entry: Entry; } {
+    const { values, ranges, entry } = describePokemon(pokemon, random);
+    const clues = drawClues(count, values, random, ranges);
+    const level = clues.find(({ criterion }) => criterion === "evolutionLevel")?.values[0];
+    const methodIndex = clues.findIndex(({ criterion }) => criterion === "evolutionMethod");
+    if (level === undefined || methodIndex === -1) {
+        return { clues, entry };
+    }
+    // With a level, the method must be met by an evolution at that level.
+    const methods: string[] = [...new Set(findNextEvolutions(pokemon)
+        .filter(({ min_level }) => String(min_level) === level)
+        .map(classifyEvolution))];
+    if (!methods.includes(clues[methodIndex].values[0])) {
+        clues[methodIndex] = { criterion: "evolutionMethod", values: [methods[Math.floor(random() * methods.length)]] };
+    }
+    return { clues, entry };
 }
 
 /**
@@ -153,20 +186,27 @@ export function describePokemon(
  * @returns The drawn criteria.
  */
 export function drawFromPokemon(count: number, pokemon: RandomPokemon, random: () => number = Math.random): Criteria {
-    const { values, ranges } = describePokemon(pokemon, random);
-    const drawn = drawCriteria(count, values, random, ranges);
-    const [level] = drawn.evolutionLevel;
-    const [method] = drawn.evolutionMethod;
-    if (level === undefined || method === undefined) {
-        return drawn;
-    }
-    // With a level, the method must be met by an evolution at that level.
-    const methods = [...new Set(findNextEvolutions(pokemon)
-        .filter(({ min_level }) => String(min_level) === level)
-        .map(classifyEvolution))];
-    return (methods as string[]).includes(method)
-        ? drawn
-        : { ...drawn, evolutionMethod: [methods[Math.floor(random() * methods.length)]] };
+    const { clues } = drawPokemonClues(count, pokemon, random);
+    return revealClues(clues, clues.length);
+}
+
+/**
+ * Draws every clue the Pokémon has, in order, for the guessing game. Each first clues match the Pokémon.
+ *
+ * @param pokemon - The Pokémon to guess.
+ * @param random - Random number generator, from 0 to 1 excluded.
+ * @param languageId - Language of the answer's names.
+ * @param typeNames - Name of each type id, for the typed forms of Arceus and Silvally.
+ * @returns The clues, and the answer to find.
+ */
+export function drawCluesFromPokemon(
+    pokemon: RandomPokemon,
+    random: () => number = Math.random,
+    languageId: number = LANG_ID,
+    typeNames: Record<string, string> = {},
+): { clues: Clue[]; answer: Answer; } {
+    const { clues, entry } = drawPokemonClues(Infinity, pokemon, random);
+    return { clues, answer: toAnswer([entry], languageId, typeNames) };
 }
 
 /** Random Pokémon, fetched from PokeAPI by batches. */
