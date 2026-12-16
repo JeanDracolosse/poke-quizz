@@ -5,9 +5,15 @@ import {
     type RangeCriterion, type SelectData, STAT_CRITERIA, toBound, toRange,
 } from "../util/criteria";
 import {
-    ColorIcon, renderColorOption, renderDetailedOption, renderShapeOption, renderTypeOption, renderTypePill, ShapeIcon,
+    ColorIcon, filterOptions, renderColorOption, renderDetailedOption, renderShapeOption, renderTypeOption, renderTypePill, ShapeIcon,
 } from "./CriteriaOptions";
 import { Group, Input, MultiSelect, NumberInput, Select, Stack, Title } from '@mantine/core';
+
+/** Props of every select that can be searched by typing. Accents, capitals and punctuation don't matter. */
+const SEARCH_PROPS = { searchable: true, filter: filterOptions, nothingFoundMessage: "Aucun résultat" };
+
+/** Oui/Non selects: too short to be searched. */
+const YES_NO_CRITERIA: Criterion[] = ["evolve", "baby", "mythical", "legendary"];
 
 /** Props of every number input. */
 const NUMBER_PROPS = { allowDecimal: false, allowNegative: false };
@@ -24,6 +30,7 @@ type Props = {
 export default function CriteriaForm({ criteria, data, onChange, disabled }: Props) {
     function selectProps(criterion: Criterion) {
         return {
+            ...(!YES_NO_CRITERIA.includes(criterion) && SEARCH_PROPS),
             label: LABELS[criterion],
             placeholder: "Sélectionner une valeur",
             data: data[criterion],
@@ -36,6 +43,7 @@ export default function CriteriaForm({ criteria, data, onChange, disabled }: Pro
 
     function multiSelectProps(criterion: Criterion) {
         return {
+            ...SEARCH_PROPS,
             label: LABELS[criterion],
             placeholder: "Sélectionner des valeurs",
             data: data[criterion],

@@ -1,12 +1,19 @@
 import { forwardRef } from "react";
 import {
-    Badge, CheckIcon, ColorSwatch, type ComboboxItem, type ComboboxLikeRenderOptionInput, type ComboboxRenderPillInput, Group,
-    Image, isLightColor, Pill, Stack, Text,
+    Badge, CheckIcon, ColorSwatch, type ComboboxItem, type ComboboxLikeRenderOptionInput, type ComboboxParsedItem,
+    type ComboboxRenderPillInput, Group, Image, isLightColor, Pill, Stack, Text,
 } from "@mantine/core";
 import { findShapeImage, POKEDEX_COLORS, TYPE_COLORS } from "../util/appearance";
 import type { SelectData } from "../util/criteria";
+import { normalizeName } from "../util/quiz";
 
 type OptionInput = ComboboxLikeRenderOptionInput<ComboboxItem>;
+
+/** Keeps the options whose label contains the search, ignoring accents, capitals, spaces and punctuation. */
+export function filterOptions({ options, search }: { options: ComboboxParsedItem[], search: string }): ComboboxParsedItem[] {
+    const searched = normalizeName(search);
+    return options.filter(option => "group" in option || normalizeName(option.label).includes(searched));
+}
 
 function findTypeStyle(typeId: string) {
     const backgroundColor = TYPE_COLORS[typeId];

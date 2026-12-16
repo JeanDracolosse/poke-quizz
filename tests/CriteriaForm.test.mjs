@@ -4,6 +4,7 @@ import { MantineProvider } from "@mantine/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import CriteriaForm from "../app/components/CriteriaForm.tsx";
+import { filterOptions } from "../app/components/CriteriaOptions.tsx";
 import { NO_CRITERIA } from "../app/util/criteria.tsx";
 
 function render(props = {}) {
@@ -35,6 +36,44 @@ test("whenRender_thenShowsMultiselects", () => {
 
   // Then
   assert.equal(html.match(/mantine-MultiSelect-root/g).length, 4);
+});
+
+test("whenRender_thenOnlyYesNoSelectsCantBeSearched", () => {
+  // Given
+
+  // When
+  const html = render();
+
+  // Then
+  // Stade final, Bébé, Fabuleux and Légendaire.
+  const readOnly = html.match(/<input[^>]*readonly[^>]*>/gi) ?? [];
+  assert.equal(readOnly.length, 4, readOnly.join("\n"));
+});
+
+test("whenFilterOptions_thenIgnoresAccentsCapitalsAndPunctuation", () => {
+  // Given
+  const options = [
+    { value: "1", label: "Électrik" },
+    { value: "2", label: "Lance-Flammes" },
+    { value: "3", label: "Plante" },
+  ];
+
+  // When
+  const found = [filterOptions({ options, search: "electrik" }), filterOptions({ options, search: "lance flam" })];
+
+  // Then
+  assert.deepEqual(found.map(items => items.map(({ value }) => value)), [["1"], ["2"]]);
+});
+
+test("whenFilterOptionsWithEmptySearch_thenKeepsAll", () => {
+  // Given
+  const options = [{ value: "1", label: "Électrik" }, { value: "2", label: "Plante" }];
+
+  // When
+  const found = filterOptions({ options, search: " " });
+
+  // Then
+  assert.equal(found.length, 2);
 });
 
 test("whenRenderDisabled_thenDisablesEveryInput", () => {
